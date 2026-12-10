@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'com.jsoft.diffusionpaint'
+    namespace = 'com.jsoft.diffusionpaint'
     compileSdk 37
 
     defaultConfig {
@@ -32,8 +32,8 @@ android {
     }
 
     buildFeatures {
-        viewBinding true
-        buildConfig true
+        viewBinding = true
+        buildConfig = true
     }
 }
 
