@@ -189,10 +189,13 @@ public class MainActivity extends AppCompatActivity implements SdApiResponseList
     private int computeSpanCount() {
         Configuration config = getResources().getConfiguration();
         int widthDp = config.screenWidthDp;
+        boolean isTablet = config.smallestScreenWidthDp >= 600;
+        int targetCardDp = isTablet ? 200 : 170;
         if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            return Math.max(2, (widthDp - 260) / 170);
+            int railDp = isTablet ? 290 : 260;
+            return Math.min(5, Math.max(2, (widthDp - railDp) / targetCardDp));
         }
-        return Math.max(2, widthDp / 170);
+        return Math.min(4, Math.max(2, widthDp / targetCardDp));
     }
 
     private void fetchGatewayMetadataIfNeeded() {

@@ -1,4 +1,6 @@
 <resources>
     <dimen name="fab_margin">16dp</dimen>
     <dimen name="button_radius">3pt</dimen>
+    <dimen name="home_left_rail_width">240dp</dimen>
+    <dimen name="settings_max_width">680dp</dimen>
 </resources>

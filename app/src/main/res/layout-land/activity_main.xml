@@ -116,7 +116,7 @@
     <!-- Left Rail Create Controls -->
     <ScrollView
         android:id="@+id/left_panel"
-        android:layout_width="240dp"
+        android:layout_width="@dimen/home_left_rail_width"
         android:layout_height="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"

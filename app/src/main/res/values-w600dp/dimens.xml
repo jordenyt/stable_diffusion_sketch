@@ -1,3 +1,4 @@
 <resources>
     <dimen name="fab_margin">48dp</dimen>
+    <dimen name="home_left_rail_width">272dp</dimen>
 </resources>
