@@ -12,13 +12,11 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.MultiAutoCompleteTextView;
 import android.widget.TextView;
@@ -80,7 +78,12 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
     private TextView valPromptPostfix;
     private TextView valNegativePrompt;
     private TextView valAutocomplete;
-    private LinearLayout modesContainer;
+    private TextView valModesSummary;
+    private View modesDropdownContainer;
+    private AutoCompleteTextView modesDropdown;
+    private View modesEmptyContainer;
+    private TextView modesEmptyText;
+    private MaterialButton btnRefreshModes;
 
     private final ActivityResultLauncher<Intent> pickJSONLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -129,7 +132,13 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         valPromptPostfix = findViewById(R.id.val_prompt_postfix);
         valNegativePrompt = findViewById(R.id.val_negative_prompt);
         valAutocomplete = findViewById(R.id.val_autocomplete);
-        modesContainer = findViewById(R.id.modes_container);
+        valModesSummary = findViewById(R.id.val_modes_summary);
+        modesDropdownContainer = findViewById(R.id.modes_dropdown_container);
+        modesDropdown = findViewById(R.id.modes_dropdown);
+        modesEmptyContainer = findViewById(R.id.modes_empty_container);
+        modesEmptyText = findViewById(R.id.modes_empty_text);
+        btnRefreshModes = findViewById(R.id.btn_refresh_modes);
+        btnRefreshModes.setOnClickListener(v -> refreshGatewayMetadata());
 
         findViewById(R.id.row_gateway_address).setOnClickListener(v ->
                 showTextInputDialog("dflApiAddress", "ComfyUI GW Address", "http://192.168.1.101:5000", ""));
@@ -263,103 +272,72 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
                 ColorStateList.valueOf(ContextCompat.getColor(this, colorRes)));
     }
 
+    private static class ModeEntry {
+        final String title;
+        final String prefKey;
+        final String defaultJson;
+
+        ModeEntry(String title, String prefKey, String defaultJson) {
+            this.title = title;
+            this.prefKey = prefKey;
+            this.defaultJson = defaultJson;
+        }
+    }
+
     private void populateModesSection() {
-        modesContainer.removeAllViews();
-        int padH = dp(16);
-        int padV = dp(12);
+        List<ModeEntry> entries = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        int customizedCount = 0;
 
-        if (Sketch.comfyuiModes == null || Sketch.comfyuiModes.length() == 0) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(padH, padV, padH, padV);
+        if (Sketch.comfyuiModes != null) {
+            for (int i = 0; i < Sketch.comfyuiModes.length(); i++) {
+                try {
+                    JSONObject modeConfig = Sketch.comfyuiModes.getJSONObject(i);
+                    if (!modeConfig.optBoolean("configurable", false)) {
+                        continue;
+                    }
+                    String name = modeConfig.getString("name");
+                    String title = modeConfig.getString("title");
+                    String prefKey = "modeComyui" + name;
+                    String defaultJson = modeConfig.getJSONObject("default").toString();
+                    boolean isCustomized = sharedPreferences.contains(prefKey);
+                    if (isCustomized) {
+                        customizedCount++;
+                    }
+                    entries.add(new ModeEntry(title, prefKey, defaultJson));
+                    labels.add(isCustomized ? title + "  •  Customized" : title);
+                } catch (JSONException ignored) {}
+            }
+        }
 
-            TextView hint = new TextView(this);
-            hint.setText(R.string.modes_empty_hint);
-            hint.setTextColor(resolveAttrColor(com.google.android.material.R.attr.colorOnSurfaceVariant));
-            hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            hintLp.setMarginEnd(dp(12));
-            row.addView(hint, hintLp);
-
-            MaterialButton refreshBtn = new MaterialButton(this);
-            refreshBtn.setText(R.string.refresh);
-            refreshBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            refreshBtn.setTextColor(resolveAttrColor(com.google.android.material.R.attr.colorOnSecondaryContainer));
-            refreshBtn.setBackgroundTintList(ColorStateList.valueOf(
-                    resolveAttrColor(com.google.android.material.R.attr.colorSecondaryContainer)));
-            refreshBtn.setCornerRadius(dp(12));
-            refreshBtn.setElevation(0f);
-            refreshBtn.setOnClickListener(v -> refreshGatewayMetadata());
-            row.addView(refreshBtn);
-
-            modesContainer.addView(row);
+        if (entries.isEmpty()) {
+            modesDropdownContainer.setVisibility(View.GONE);
+            modesEmptyContainer.setVisibility(View.VISIBLE);
+            valModesSummary.setText("");
+            modesEmptyText.setText(Sketch.comfyuiModes == null
+                    ? getString(R.string.modes_empty_hint)
+                    : "No configurable modes published by the gateway.");
             return;
         }
 
-        int added = 0;
-        for (int i = 0; i < Sketch.comfyuiModes.length(); i++) {
-            try {
-                JSONObject modeConfig = Sketch.comfyuiModes.getJSONObject(i);
-                if (!modeConfig.optBoolean("configurable", false)) {
-                    continue;
-                }
-                if (added > 0) {
-                    View divider = new View(this);
-                    LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-                    dlp.setMarginStart(padH);
-                    dlp.setMarginEnd(padH);
-                    divider.setBackgroundColor(resolveAttrColor(com.google.android.material.R.attr.colorOutlineVariant));
-                    modesContainer.addView(divider, dlp);
-                }
+        modesEmptyContainer.setVisibility(View.GONE);
+        modesDropdownContainer.setVisibility(View.VISIBLE);
 
-                String name = modeConfig.getString("name");
-                String title = modeConfig.getString("title");
-                String prefKey = "modeComyui" + name;
-                String defaultJson = modeConfig.getJSONObject("default").toString();
-                boolean isCustomized = sharedPreferences.contains(prefKey);
-
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setMinimumHeight(dp(56));
-                row.setPadding(padH, dp(8), padH, dp(8));
-                TypedValue outValue = new TypedValue();
-                getTheme().resolveAttribute(android.R.attr.selectableItemBackground, outValue, true);
-                row.setBackgroundResource(outValue.resourceId);
-                row.setClickable(true);
-                row.setFocusable(true);
-
-                TextView label = new TextView(this);
-                label.setText(title);
-                label.setTextColor(resolveAttrColor(com.google.android.material.R.attr.colorOnSurface));
-                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                label.setTypeface(label.getTypeface(), android.graphics.Typeface.BOLD);
-                row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                TextView badge = new TextView(this);
-                badge.setText(isCustomized ? R.string.customized : R.string.default_label);
-                badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                badge.setTextColor(resolveAttrColor(isCustomized
-                        ? com.google.android.material.R.attr.colorPrimary
-                        : com.google.android.material.R.attr.colorOnSurfaceVariant));
-                row.addView(badge);
-
-                row.setOnClickListener(v -> showTextInputDialog(prefKey, title, "", defaultJson));
-                modesContainer.addView(row);
-                added++;
-            } catch (JSONException ignored) {}
+        String summary = entries.size() == 1 ? "1 mode" : entries.size() + " modes";
+        if (customizedCount > 0) {
+            summary += " · " + customizedCount + " customized";
         }
+        valModesSummary.setText(summary);
 
-        if (added == 0) {
-            TextView empty = new TextView(this);
-            empty.setText("No configurable modes published by the gateway.");
-            empty.setTextColor(resolveAttrColor(com.google.android.material.R.attr.colorOnSurfaceVariant));
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            empty.setPadding(padH, padV, padH, padV);
-            modesContainer.addView(empty);
-        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_dropdown_item_1line, labels);
+        modesDropdown.setAdapter(adapter);
+        modesDropdown.setText("", false);
+        modesDropdown.setOnItemClickListener((parent, view, position, id) -> {
+            ModeEntry entry = entries.get(position);
+            modesDropdown.setText("", false);
+            showTextInputDialog(entry.prefKey, entry.title, "", entry.defaultJson);
+        });
     }
 
     private String formatAspect(String aspect) {
