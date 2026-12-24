@@ -84,6 +84,15 @@ public class TouchImageView extends AppCompatImageView {
 
     private class GestureListener extends GestureDetector.SimpleOnGestureListener {
         @Override
+        public boolean onSingleTapConfirmed(MotionEvent e) {
+            if (activity != null) {
+                activity.toggleChrome();
+                return true;
+            }
+            return false;
+        }
+
+        @Override
         public boolean onDoubleTap(MotionEvent e) {
             if (saveScale < maxScale) {
                 scaleImage(2f, e.getX(), e.getY());

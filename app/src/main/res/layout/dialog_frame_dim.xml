@@ -1,28 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="24dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="8dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Default output image size (long edge):"
-        android:textAppearance="?android:textAppearanceMedium" />
-    <Spinner
-        android:id="@+id/sd_size_selection"
+        android:layout_marginBottom="8dp"
+        android:text="Output size (long edge)"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chip_group_size"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:entries="@array/sd_size_options" />
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_size_512"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="512px" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_size_768"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="768px" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_size_1024"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="1024px" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_size_1280"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="1280px" />
+    </com.google.android.material.chip.ChipGroup>
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text= "Aspect Ratio:"
-        android:textAppearance="?android:textAppearanceMedium" />
-    <Spinner
-        android:id="@+id/sd_aspect_selection"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/aspect_ratio_label"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/chip_group_aspect"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:entries="@array/sd_aspect_options" />
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_aspect_1_1"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="1:1" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_aspect_3_4"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="3:4" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_aspect_4_3"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="4:3" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_aspect_16_9"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="16:9" />
+    </com.google.android.material.chip.ChipGroup>
 </LinearLayout>

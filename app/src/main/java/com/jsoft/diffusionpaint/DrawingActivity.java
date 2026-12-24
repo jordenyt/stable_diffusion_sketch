@@ -6,50 +6,51 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.MultiAutoCompleteTextView;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
-import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.slider.Slider;
+import com.google.android.material.textfield.TextInputLayout;
 import com.jaredrummler.android.colorpicker.ColorPickerDialog;
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener;
+import com.jsoft.diffusionpaint.component.CircleView;
 import com.jsoft.diffusionpaint.component.DrawingView;
 import com.jsoft.diffusionpaint.component.DrawingViewListener;
-import com.jsoft.diffusionpaint.component.CircleView;
 import com.jsoft.diffusionpaint.dto.PromptTool;
 import com.jsoft.diffusionpaint.dto.SdParam;
-import com.jsoft.diffusionpaint.dto.SdStyle;
-import com.jsoft.diffusionpaint.helper.PaintDb;
 import com.jsoft.diffusionpaint.dto.Sketch;
+import com.jsoft.diffusionpaint.helper.PaintDb;
 import com.jsoft.diffusionpaint.helper.PromptGenService;
 import com.jsoft.diffusionpaint.helper.PromptGenStore;
+import com.jsoft.diffusionpaint.helper.PromptSheetHelper;
 import com.jsoft.diffusionpaint.helper.PromptToolCatalog;
 import com.jsoft.diffusionpaint.helper.SdApiHelper;
 import com.jsoft.diffusionpaint.helper.SdApiResponseListener;
@@ -64,7 +65,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,25 +81,35 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
     private int mCurrentBlur;
     private PaintDb db;
     private Sketch mCurrentSketch;
-    private SeekBar seekWidth;
-    private SeekBar seekBlur;
+    private Slider seekWidth;
+    private Slider seekBlur;
     private TextView tvWidth;
     private TextView tvBlur;
     private String aspectRatio;
     private SdApiHelper sdApiHelper;
     private Button btnCaption;
     private Button btnStop;
-    FloatingActionButton paletteButton;
-    FloatingActionButton undoButton;
-    FloatingActionButton redoButton;
-    FloatingActionButton sdButton;
-    FloatingActionButton eraserButton;
-    FloatingActionButton refButton;
-    FloatingActionButton moveButton;
-    ImageView modeIcon;
-    ImageView imgRef;
-    Bitmap bmRef;
+
+    private MaterialCardView colorButton;
+    private ImageButton undoButton;
+    private ImageButton redoButton;
+    private ImageButton sdButton;
+    private ImageButton brushButton;
+    private ImageButton eraserButton;
+    private ImageButton eyedropperButton;
+    private ImageButton brushSettingsButton;
+    private ImageButton refButton;
+    private ImageButton moveButton;
+    private View brushSettingsCard;
+    private View modeStatusPill;
+    private ImageView modeIcon;
+    private TextView modeLabel;
+    private MaterialCardView imgRefCard;
+    private ImageView imgRef;
+    private Bitmap bmRef;
+    private boolean isEyedropperActive = false;
     private int startIntentSketchId;
+
     public static ArrayList<Path> mPaths = new ArrayList<>();
     public static ArrayList<Paint> mPaints = new ArrayList<>();
     public static ArrayList<Path> mUndonePaths = new ArrayList<>();
@@ -189,8 +199,7 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
                         jsonExif.put("ImageDescription", filename);
                         mCurrentSketch.setExif(jsonExif.toString());
                     }
-                } catch (Exception ignored) {
-                }
+                } catch (Exception ignored) {}
             }
             rotatedBitmap = Utils.getBitmapFromPath(bitmapPath);
         } else if (sketchId == -3) {
@@ -215,6 +224,7 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         }
 
         setContentView(R.layout.activity_drawing);
+        applyCutoutInsets();
 
         mDrawingView = findViewById(R.id.drawing_view);
         try {
@@ -224,59 +234,77 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         mCurrentColor = Color.argb(127, 0, 0, 255);
         mDrawingView.setPaintColor(mCurrentColor);
         mDrawingView.setListener(this);
+
         seekWidth = findViewById(R.id.seek_width);
         seekBlur = findViewById(R.id.seek_blur);
         tvWidth = findViewById(R.id.txt_width);
         tvBlur = findViewById(R.id.txt_blur);
-        mCurrentStroke = seekWidth.getProgress();
-        mCurrentBlur = seekBlur.getProgress();
+        mCurrentStroke = Math.round(seekWidth.getValue());
+        mCurrentBlur = Math.round(seekBlur.getValue());
+        tvWidth.setText(mCurrentStroke + " px");
+        tvBlur.setText(String.valueOf(mCurrentBlur));
         mDrawingView.setPaintStrokeWidth(mCurrentStroke);
         mDrawingView.setPaintStrokeBlur(mCurrentBlur);
 
         circleView = findViewById(R.id.circle_pen);
         circleView.setColor(mCurrentColor);
-        circleView.setRadius((float)mCurrentStroke);
-        circleView.setBlur((float)mCurrentBlur);
+        circleView.setRadius((float) mCurrentStroke);
+        circleView.setBlur((float) mCurrentBlur);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
-            public void handleOnBackPressed() { goBack();}
+            public void handleOnBackPressed() { goBack(); }
         });
 
         if (sketchId >= 0) {
             if (mCurrentSketch.getImgPreview() != null) {
-                mDrawingView.setmBaseBitmap(mCurrentSketch.getImgBackground() == null? mCurrentSketch.getImgPreview(): mCurrentSketch.getImgBackground());
+                mDrawingView.setmBaseBitmap(mCurrentSketch.getImgBackground() == null
+                        ? mCurrentSketch.getImgPreview() : mCurrentSketch.getImgBackground());
                 mDrawingView.setmBasePathBitmap(mCurrentSketch.getImgPaint());
             }
         }
 
         initButtons();
-
         applyImmersiveMode();
 
         if (sketchId == -2) {
             mDrawingView.setmBaseBitmap(rotatedBitmap);
             mDrawingView.prepareBitmap(mCurrentSketch, null);
         } else if (sketchId == -1) {
-            //try {
-                //int canvasDim = Integer.parseInt(sharedPreferences.getString("canvasDim", "3840"));
-                Bitmap emptyImg = Utils.getEmptyBackground(1280, aspectRatio);
-                mDrawingView.setmBaseBitmap(emptyImg);
-                mCurrentSketch.setImgBackground(emptyImg);
-                mDrawingView.prepareBitmap(mCurrentSketch, null);
-            //} catch (Exception ignored) {}
+            Bitmap emptyImg = Utils.getEmptyBackground(1280, aspectRatio);
+            mDrawingView.setmBaseBitmap(emptyImg);
+            mCurrentSketch.setImgBackground(emptyImg);
+            mDrawingView.prepareBitmap(mCurrentSketch, null);
         }
+    }
+
+    private void applyCutoutInsets() {
+        final View topBar = findViewById(R.id.drawing_top_bar);
+        final View bottomDock = findViewById(R.id.pill_bottom_dock);
+        final int basePadH = Math.round(12 * getResources().getDisplayMetrics().density);
+        final int basePadTop = Math.round(12 * getResources().getDisplayMetrics().density);
+        final int baseBottomMargin = Math.round(16 * getResources().getDisplayMetrics().density);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.drawing_root), (v, windowInsets) -> {
+            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            topBar.setPadding(
+                    basePadH + cutout.left,
+                    basePadTop + cutout.top,
+                    basePadH + cutout.right,
+                    0);
+            if (bottomDock.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                        (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) bottomDock.getLayoutParams();
+                lp.bottomMargin = baseBottomMargin + cutout.bottom;
+                bottomDock.setLayoutParams(lp);
+            }
+            return windowInsets;
+        });
     }
 
     public void goBack() {
         gotoMainActivity();
     }
 
-    /**
-     * Hide the system bars (status + navigation / soft key panel) while this fullscreen
-     * editor is in the foreground, so the panel never covers the bottom controls.
-     * The bars reappear transiently when the user swipes from the screen edge.
-     */
     private void applyImmersiveMode() {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat controller =
@@ -295,11 +323,14 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
     }
 
     protected void initButtons() {
-
+        modeStatusPill = findViewById(R.id.pill_mode_status);
         modeIcon = findViewById(R.id.img_drawing_mode);
-        modeIcon.setImageResource(R.drawable.ic_brush);
-        paletteButton = findViewById(R.id.fab_color);
-        paletteButton.setOnClickListener(view -> ColorPickerDialog.newBuilder()
+        modeLabel = findViewById(R.id.txt_drawing_mode);
+        brushSettingsCard = findViewById(R.id.card_brush_settings);
+
+        colorButton = findViewById(R.id.btn_color);
+        colorButton.setCardBackgroundColor(mCurrentColor);
+        colorButton.setOnClickListener(view -> ColorPickerDialog.newBuilder()
                 .setDialogType(ColorPickerDialog.TYPE_PRESETS)
                 .setAllowPresets(true)
                 .setDialogId(0)
@@ -307,269 +338,270 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
                 .setShowAlphaSlider(true)
                 .show(this));
 
-        seekWidth.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int i, boolean b) {
-                mCurrentStroke = i;
-                mDrawingView.setPaintStrokeWidth(mCurrentStroke);
-                circleView.setRadius((float)mCurrentStroke);
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        seekWidth.addOnChangeListener((slider, value, fromUser) -> {
+            mCurrentStroke = Math.round(value);
+            tvWidth.setText(mCurrentStroke + " px");
+            mDrawingView.setPaintStrokeWidth(mCurrentStroke);
+            circleView.setRadius((float) mCurrentStroke);
         });
 
-        seekBlur.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int i, boolean b) {
-                mCurrentBlur = i;
-                mDrawingView.setPaintStrokeBlur(mCurrentBlur);
-                circleView.setBlur((float)mCurrentBlur);
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        seekBlur.addOnChangeListener((slider, value, fromUser) -> {
+            mCurrentBlur = Math.round(value);
+            tvBlur.setText(String.valueOf(mCurrentBlur));
+            mDrawingView.setPaintStrokeBlur(mCurrentBlur);
+            circleView.setBlur((float) mCurrentBlur);
         });
 
-        undoButton = findViewById(R.id.fab_undo);
+        undoButton = findViewById(R.id.btn_undo);
         undoButton.setOnClickListener(view -> mDrawingView.undo());
 
-        redoButton = findViewById(R.id.fab_redo);
+        redoButton = findViewById(R.id.btn_redo);
         redoButton.setOnClickListener(view -> mDrawingView.redo());
 
-        FloatingActionButton saveButton = findViewById(R.id.fab_save);
+        ImageButton saveButton = findViewById(R.id.btn_save_back);
         saveButton.setOnClickListener(view -> {
             saveSketch();
             gotoMainActivity();
         });
 
-        moveButton = findViewById(R.id.fab_move);
+        moveButton = findViewById(R.id.btn_move);
         moveButton.setOnClickListener(view -> {
             if (!mDrawingView.getIsTranslate()) {
-                hideTools();
-                mDrawingView.setIsTranslate(true);
-                eraserButton.setVisibility(View.GONE);
-                modeIcon.setImageResource(R.drawable.magnifying_glass_icon);
-                moveButton.setImageResource(R.drawable.ic_edit);
-            } else {
-                showTools();
-                eraserButton.setVisibility(View.VISIBLE);
-                moveButton.setImageResource(R.drawable.magnifying_glass_icon);
-                if (!mDrawingView.getIsEraserMode()) {
-                    modeIcon.setImageResource(R.drawable.ic_brush);
-                } else {
-                    modeIcon.setImageResource(R.drawable.ic_eraser);
+                if (isEyedropperActive) {
+                    isEyedropperActive = false;
+                    mDrawingView.setEyedropper(false);
                 }
+                brushSettingsCard.setVisibility(View.GONE);
+                mDrawingView.setIsTranslate(true);
+            } else {
                 mDrawingView.setIsTranslate(false);
+            }
+            updateToolStates();
+        });
+
+        modeStatusPill.setOnClickListener(v -> {
+            if (mDrawingView.getIsTranslate()) {
+                mDrawingView.setIsTranslate(false);
+                updateToolStates();
+            } else if (isEyedropperActive) {
+                isEyedropperActive = false;
+                mDrawingView.setEyedropper(false);
+                updateToolStates();
             }
         });
 
-        sdButton = findViewById(R.id.fab_stable_diffusion);
-        sdButton.setOnClickListener(view -> {
-            showInputDialog();
+        sdButton = findViewById(R.id.btn_stable_diffusion);
+        sdButton.setOnClickListener(view -> showInputDialog());
+
+        brushButton = findViewById(R.id.btn_brush);
+        brushButton.setOnClickListener(v -> {
+            mDrawingView.setIsTranslate(false);
+            isEyedropperActive = false;
+            mDrawingView.setEyedropper(false);
+            mDrawingView.setPenMode();
+            circleView.setColor(mCurrentColor);
+            updateToolStates();
         });
+
+        eraserButton = findViewById(R.id.btn_eraser);
+        eraserButton.setOnClickListener(v -> {
+            mDrawingView.setIsTranslate(false);
+            isEyedropperActive = false;
+            mDrawingView.setEyedropper(false);
+            if (!mDrawingView.getIsEraserMode()) {
+                mDrawingView.setEraserMode();
+                circleView.setColor(Color.BLACK);
+            } else {
+                mDrawingView.setPenMode();
+                circleView.setColor(mCurrentColor);
+            }
+            updateToolStates();
+        });
+
+        eyedropperButton = findViewById(R.id.btn_eyedropper);
+        eyedropperButton.setOnClickListener(v -> enterEyedropper());
 
         circleView.setOnClickListener(view -> {
             if (!mDrawingView.getIsEraserMode()) {
-                hideTools();
-                mDrawingView.setEyedropper(true);
-                eraserButton.setVisibility(View.GONE);
-                moveButton.setVisibility(View.GONE);
-                modeIcon.setImageResource(R.drawable.ic_eyedropper);
+                enterEyedropper();
             }
         });
 
-        eraserButton = findViewById(R.id.fab_eraser);
-        eraserButton.setOnClickListener(view -> {
-            if (!mDrawingView.getIsEraserMode()) {
-                mDrawingView.setEraserMode();
-                eraserButton.setImageResource(R.drawable.ic_brush);
-                paletteButton.setEnabled(false);
-                circleView.setColor(Color.BLACK);
-                modeIcon.setImageResource(R.drawable.ic_eraser);
-            } else {
-                mDrawingView.setPenMode();
-                eraserButton.setImageResource(R.drawable.ic_eraser);
-                paletteButton.setEnabled(true);
-                circleView.setColor(mCurrentColor);
-                modeIcon.setImageResource(R.drawable.ic_brush);
-            }
+        brushSettingsButton = findViewById(R.id.btn_brush_settings);
+        brushSettingsButton.setOnClickListener(v -> {
+            boolean show = brushSettingsCard.getVisibility() != View.VISIBLE;
+            brushSettingsCard.setVisibility(show ? View.VISIBLE : View.GONE);
+            updateToolStates();
         });
 
-        refButton = findViewById(R.id.fab_img_reference);
-        refButton.setOnClickListener(view -> {
-            pickImage();
-        });
+        refButton = findViewById(R.id.btn_img_reference);
+        refButton.setOnClickListener(view -> pickImage());
 
+        imgRefCard = findViewById(R.id.img_reference_card);
         imgRef = findViewById(R.id.img_reference);
-        imgRef.setOnClickListener(view -> {
-            pickImage();
+        imgRefCard.setOnClickListener(view -> pickImage());
+        imgRefCard.setOnLongClickListener(view -> {
+            bmRef = null;
+            mCurrentSketch.setImgReference(null);
+            updateReferencePreview();
+            Toast.makeText(this, R.string.clear_ref_hint, Toast.LENGTH_SHORT).show();
+            return true;
         });
 
         bmRef = mCurrentSketch.getImgReference();
+        updateReferencePreview();
+        updateToolStates();
+    }
+
+    private void enterEyedropper() {
+        mDrawingView.setIsTranslate(false);
+        brushSettingsCard.setVisibility(View.GONE);
+        isEyedropperActive = !isEyedropperActive;
+        mDrawingView.setEyedropper(isEyedropperActive);
+        updateToolStates();
+    }
+
+    private void updateReferencePreview() {
         if (bmRef != null) {
             imgRef.setImageBitmap(bmRef);
+            imgRefCard.setVisibility(View.VISIBLE);
             refButton.setVisibility(View.GONE);
         } else {
-            imgRef.setVisibility(View.GONE);
+            imgRefCard.setVisibility(View.GONE);
+            refButton.setVisibility(View.VISIBLE);
         }
     }
 
-    public void hideTools() {
-        sdButton.setVisibility(View.GONE);
-        undoButton.setVisibility(View.GONE);
-        redoButton.setVisibility(View.GONE);
-        paletteButton.setVisibility(View.GONE);
-        seekWidth.setVisibility(View.GONE);
-        seekBlur.setVisibility(View.GONE);
-        tvWidth.setVisibility(View.GONE);
-        tvBlur.setVisibility(View.GONE);
-        circleView.setVisibility(View.GONE);
-        imgRef.setVisibility(View.GONE);
-        refButton.setVisibility(View.GONE);
-    }
+    private void updateToolStates() {
+        boolean isTranslate = mDrawingView.getIsTranslate();
+        boolean isEraser = mDrawingView.getIsEraserMode();
+        boolean settingsOpen = brushSettingsCard.getVisibility() == View.VISIBLE;
 
-    public void showTools() {
-        sdButton.setVisibility(View.VISIBLE);
-        undoButton.setVisibility(View.VISIBLE);
-        redoButton.setVisibility(View.VISIBLE);
-        paletteButton.setVisibility(View.VISIBLE);
-        seekWidth.setVisibility(View.VISIBLE);
-        seekBlur.setVisibility(View.VISIBLE);
-        tvWidth.setVisibility(View.VISIBLE);
-        tvBlur.setVisibility(View.VISIBLE);
-        circleView.setVisibility(View.VISIBLE);
-        if (bmRef != null) {
-            imgRef.setVisibility(View.VISIBLE);
+        boolean brushActive = !isTranslate && !isEyedropperActive && !isEraser;
+        boolean eraserActive = !isTranslate && !isEyedropperActive && isEraser;
+
+        brushButton.setBackgroundResource(brushActive ? R.drawable.bg_studio_tool_active : android.R.color.transparent);
+        eraserButton.setBackgroundResource(eraserActive ? R.drawable.bg_studio_tool_active : android.R.color.transparent);
+        eyedropperButton.setBackgroundResource(isEyedropperActive ? R.drawable.bg_studio_tool_active : android.R.color.transparent);
+        moveButton.setBackgroundResource(isTranslate ? R.drawable.bg_studio_tool_active : android.R.color.transparent);
+        brushSettingsButton.setBackgroundResource(settingsOpen ? R.drawable.bg_studio_tool_active : android.R.color.transparent);
+
+        colorButton.setEnabled(!isEraser && !isTranslate);
+        colorButton.setAlpha(isEraser || isTranslate ? 0.35f : 1.0f);
+
+        if (isTranslate) {
+            modeIcon.setImageResource(R.drawable.magnifying_glass_icon);
+            modeLabel.setText(R.string.pan_zoom);
+        } else if (isEyedropperActive) {
+            modeIcon.setImageResource(R.drawable.ic_eyedropper);
+            modeLabel.setText(R.string.eyedropper);
+        } else if (isEraser) {
+            modeIcon.setImageResource(R.drawable.ic_eraser);
+            modeLabel.setText(R.string.eraser);
         } else {
-            refButton.setVisibility(View.VISIBLE);
+            modeIcon.setImageResource(R.drawable.ic_brush);
+            modeLabel.setText(R.string.brush);
         }
     }
 
     public void gotoMainActivity() {
         clearPath();
         Intent intent = new Intent(this, MainActivity.class);
-        //intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
     }
 
     private void showInputDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        LayoutInflater inflater = getLayoutInflater();
-        View dialogView = inflater.inflate(R.layout.dialog_prompt_mode, null);
-        builder.setView(dialogView);
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View sheetView = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_prompt, null);
+        dialog.setContentView(sheetView);
+        PromptSheetHelper.expandOnShow(dialog);
 
-        final MultiAutoCompleteTextView promptTV = dialogView.findViewById(R.id.sd_prompt);
-        final MultiAutoCompleteTextView negPromptTV = dialogView.findViewById(R.id.sd_negative_prompt);
-        final RadioGroup radioGroupMode = dialogView.findViewById(R.id.radio_sdmode);
+        TextView sheetTitle = sheetView.findViewById(R.id.sheet_title);
+        sheetTitle.setText("Diffuse Sketch");
 
+        final MultiAutoCompleteTextView promptTV = sheetView.findViewById(R.id.sd_prompt);
+        final MultiAutoCompleteTextView negPromptTV = sheetView.findViewById(R.id.sd_negative_prompt);
         promptTV.setText(mCurrentSketch.getPrompt());
-        negPromptTV.setText(mCurrentSketch.getNegPrompt());
-        List<String> acList = new ArrayList<>();
-        String autoCompletePhrases = sharedPreferences.getString("autoCompletePhrases", "[]");
-        try {
-            JSONArray jsonArray = new JSONArray(autoCompletePhrases);
-            for (int i = 0; i < jsonArray.length(); i++) {
-                acList.add(jsonArray.getString(i));
-            }
-            if (Sketch.loraList != null) {
-                for (int i = 0; i < Sketch.loraList.length(); i++) {
-                    acList.add("<lora:" + Sketch.loraList.getString(i).replace("/", "\\") + ">");
-                }
-            }
-        } catch (JSONException e) {
-            throw new RuntimeException(e);
-        }
+        PromptSheetHelper.attachPromptAutocomplete(this, sharedPreferences, promptTV);
+        PromptSheetHelper.setupNegativePromptToggle(
+                sheetView.findViewById(R.id.neg_prompt_toggle),
+                sheetView.findViewById(R.id.neg_prompt_layout),
+                negPromptTV,
+                sheetView.findViewById(R.id.neg_prompt_summary),
+                sheetView.findViewById(R.id.neg_prompt_chevron),
+                mCurrentSketch.getNegPrompt());
 
-        ArrayAdapter<String> loraAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, acList);
-        promptTV.setAdapter(loraAdapter);
-        promptTV.setThreshold(1);
-        promptTV.setTokenizer(new MultiAutoCompleteTextView.CommaTokenizer());
         promptTextView = promptTV;
 
-        btnCaption = dialogView.findViewById(R.id.btnCaption);
-        btnStop = dialogView.findViewById(R.id.btnStop);
-
-        // "AI Prompt" asks the gateway which text generating workflows it
-        // offers and lets the user pick one of them.
+        btnCaption = sheetView.findViewById(R.id.btnCaption);
+        btnStop = sheetView.findViewById(R.id.btnStop);
         btnCaption.setOnClickListener(view -> choosePromptTool());
-
-        // "Stop" ends the request that is running.
         btnStop.setOnClickListener(view -> {
             PromptGenService.cancel(DrawingActivity.this);
             Toast.makeText(DrawingActivity.this, "Stopping...", Toast.LENGTH_SHORT).show();
         });
-
         updatePromptGenButtons();
 
-        Spinner sdMode = dialogView.findViewById(R.id.sd_mode_selection);
-        
+        // DrawingActivity shows mode category filter chips and hides aspect ratio chips
+        sheetView.findViewById(R.id.mode_filter_scroll).setVisibility(View.VISIBLE);
+        sheetView.findViewById(R.id.aspect_ratio_section).setVisibility(View.GONE);
+
         Map<String, String> modeMap = new LinkedHashMap<>();
         Map<String, String> cnModeMap = Sketch.cnModeMap();
         for (String mode : cnModeMap.keySet()) {
-            String modeDisplayName = mode;
-            modeMap.put(modeDisplayName, cnModeMap.get(mode));
+            modeMap.put(mode, cnModeMap.get(mode));
         }
 
-        radioGroupMode.setOnCheckedChangeListener((group, checkedId) -> {
+        TextInputLayout modeLayout = sheetView.findViewById(R.id.sd_mode_layout);
+        AutoCompleteTextView modeView = sheetView.findViewById(R.id.sd_mode_selection);
+        MaterialButton btnGenerate = sheetView.findViewById(R.id.btn_generate);
+        ChipGroup modeTypeGroup = sheetView.findViewById(R.id.chip_group_mode_type);
+
+        Runnable applyFilter = () -> {
+            int checkedId = modeTypeGroup.getCheckedChipId();
             String modeType = "all";
-            switch (checkedId) {
-                case R.id.radio_txt2img:
-                    modeType = SdParam.SD_MODE_TYPE_TXT2IMG;
-                    break;
-                case R.id.radio_img2img:
-                    modeType = SdParam.SD_MODE_TYPE_IMG2IMG;
-                    break;
-                case R.id.radio_inpaint:
-                    modeType = SdParam.SD_MODE_TYPE_INPAINT;
-                    break;
+            if (checkedId == R.id.chip_txt2img) {
+                modeType = SdParam.SD_MODE_TYPE_TXT2IMG;
+            } else if (checkedId == R.id.chip_img2img) {
+                modeType = SdParam.SD_MODE_TYPE_IMG2IMG;
+            } else if (checkedId == R.id.chip_inpaint) {
+                modeType = SdParam.SD_MODE_TYPE_INPAINT;
             }
-            List<String> modeSelectList = new ArrayList<>();
+            List<String> filtered = new ArrayList<>();
+            String matchLabel = null;
             for (String displayName : modeMap.keySet()) {
                 SdParam sdParam = sdApiHelper.getSdCnParm(modeMap.get(displayName));
-                if (modeType.equals(sdParam.type) || "all".equals(modeType)) {
-                    modeSelectList.add(displayName);
+                if ("all".equals(modeType) || modeType.equals(sdParam.type)) {
+                    filtered.add(displayName);
+                    if (Objects.equals(modeMap.get(displayName), mCurrentSketch.getCnMode())) {
+                        matchLabel = displayName;
+                    }
                 }
             }
-            ArrayAdapter<String> filteredAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, modeSelectList);
-            filteredAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            sdMode.setAdapter(filteredAdapter);
-            for (int i=0; i<modeSelectList.size(); i++) {
-                String cnMode = modeMap.get(modeSelectList.get(i));
-                if (Objects.equals(cnMode, mCurrentSketch.getCnMode())) {
-                    sdMode.setSelection(i);
-                    break;
-                }
+            PromptSheetHelper.bindModeDropdown(this, modeLayout, modeView, btnGenerate, filtered, matchLabel);
+        };
+        modeTypeGroup.setOnCheckedStateChangeListener((group, checkedIds) -> applyFilter.run());
+        applyFilter.run();
+
+        Slider batchSlider = sheetView.findViewById(R.id.sd_num_generation);
+        TextView batchVal = sheetView.findViewById(R.id.sd_num_generation_val);
+        PromptSheetHelper.setupBatchSlider(batchSlider, batchVal);
+
+        sheetView.findViewById(R.id.btn_cancel).setOnClickListener(v -> dialog.dismiss());
+        btnGenerate.setOnClickListener(v -> {
+            String selectedMode = modeView.getText() == null ? "" : modeView.getText().toString();
+            String cnMode = modeMap.get(selectedMode);
+            if (cnMode == null) {
+                Toast.makeText(this, R.string.no_workflows_hint, Toast.LENGTH_SHORT).show();
+                return;
             }
-        });
-        radioGroupMode.check(R.id.radio_all);
-
-        TextView sdAspectRatioTxt = dialogView.findViewById(R.id.sd_aspect_ratio_txt);
-        Spinner sdAspectRatio = dialogView.findViewById(R.id.sd_aspect_ratio);
-        sdAspectRatioTxt.setVisibility(View.GONE);
-        sdAspectRatio.setVisibility(View.GONE);
-
-        SeekBar sdNumGen = dialogView.findViewById(R.id.sd_num_generation);
-        TextView sdNumGenVal = dialogView.findViewById(R.id.sd_num_generation_val);
-        sdNumGen.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                sdNumGenVal.setText(String.valueOf(progress));
-            }
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        builder.setPositiveButton("OK", (dialog, which) -> {
-            String promptText = promptTV.getText().toString();
-            mCurrentSketch.setPrompt(promptText);
-            String selectMode = sdMode.getSelectedItem().toString();
-            mCurrentSketch.setCnMode(modeMap.get(selectMode));
-            String negPromptText = negPromptTV.getText().toString();
-            mCurrentSketch.setNegPrompt(negPromptText);
+            mCurrentSketch.setPrompt(promptTV.getText().toString());
+            mCurrentSketch.setCnMode(cnMode);
+            mCurrentSketch.setNegPrompt(negPromptTV.getText().toString());
             saveSketch();
-            int numGen = sdNumGen.getProgress();
+            int numGen = Math.round(batchSlider.getValue());
+            dialog.dismiss();
             if (mCurrentSketch.getCnMode().startsWith("inpaint") && mDrawingView.isEmpty() && Utils.isEmptyBitmap(mCurrentSketch.getImgPaint())) {
                 gotoViewSdImageActivity(mCurrentSketch.getId(), CN_MODE_ORIGIN, numGen);
             } else {
@@ -577,11 +609,12 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
             }
         });
 
-        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss());
-
-        AlertDialog dialog = builder.create();
-        dialog.setOnDismissListener(d -> promptTextView = null);
-        if(!isFinishing()) dialog.show();
+        dialog.setOnDismissListener(d -> {
+            promptTextView = null;
+            btnCaption = null;
+            btnStop = null;
+        });
+        if (!isFinishing()) dialog.show();
     }
 
     // ------------------------------------------------------------------
@@ -591,7 +624,6 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
     private final PromptGenStore.Listener promptGenListener =
             store -> runOnUiThread(this::onPromptGenChanged);
 
-    /** The last error and state that were shown, so they are not shown twice. */
     private String shownPromptGenError = "";
     private String shownPromptGenState = "";
 
@@ -610,7 +642,6 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         PromptGenStore.get().removeListener(promptGenListener);
     }
 
-    /** The state of the request changed. */
     private void onPromptGenChanged() {
         updatePromptGenButtons();
         applyPromptGenResult();
@@ -630,12 +661,6 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         shownPromptGenState = state;
     }
 
-    /**
-     * Put a generated prompt into the sketch.
-     *
-     * The result is picked up when it arrives - also when the app was in the
-     * background while the request was running.
-     */
     private void applyPromptGenResult() {
         String text = PromptGenStore.get().takeResult();
         if (text == null) {
@@ -649,19 +674,17 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         Toast.makeText(this, "Prompt generated.", Toast.LENGTH_SHORT).show();
     }
 
-    /** Show the state of the request on the buttons. */
     private void updatePromptGenButtons() {
         boolean running = PromptGenStore.get().isRunning();
         if (btnCaption != null) {
             btnCaption.setEnabled(!running);
-            btnCaption.setText(running ? "Running..." : "AI Prompt");
+            btnCaption.setText(running ? "Running…" : getString(R.string.ai_prompt));
         }
         if (btnStop != null) {
             btnStop.setVisibility(running ? View.VISIBLE : View.GONE);
         }
     }
 
-    /** Ask the gateway which text generating workflows it offers. */
     private void choosePromptTool() {
         String baseUrl = sharedPreferences.getString("dflApiAddress", "");
         PromptToolCatalog.load(this, baseUrl, new PromptToolCatalog.Callback() {
@@ -677,40 +700,27 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         });
     }
 
-    /** Let the user pick one of the offered workflows. */
     private void showToolPicker(List<PromptTool> tools) {
         if (isFinishing()) {
             return;
         }
-        // A workflow that needs a reference image cannot run without one, and
-        // one that needs a third image cannot run with only the background and
-        // the reference.
         Bitmap reference = currentReference();
         List<PromptTool> usable = PromptTool.usableFor(tools, true, reference != null);
         if (usable.isEmpty()) {
             showMessage("No workflow fits the images of this sketch.");
             return;
-        }        String[] labels = new String[usable.size()];
+        }
+        String[] labels = new String[usable.size()];
         for (int i = 0; i < usable.size(); i++) {
             labels[i] = usable.get(i).label();
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Generate a prompt")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Choose AI Prompt Tool")
                 .setItems(labels, (dialog, which) -> startPromptGen(usable.get(which)))
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
-    /**
-     * Send the request to the gateway.
-     *
-     * The images and the text are filled in by the app: "image1" gets the
-     * background of the sketch, "image2" the reference image and "prompt" the
-     * positive prompt. A workflow only receives the keys it declares.
-     *
-     * The payload is written to a file: a request with several images is too
-     * big for an intent extra.
-     */
     private void startPromptGen(PromptTool tool) {
         JSONObject payload = new JSONObject();
         try {
@@ -759,12 +769,10 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         updatePromptGenButtons();
     }
 
-    /** The reference image of the sketch, the one just picked or the saved one. */
     private Bitmap currentReference() {
         return bmRef != null ? bmRef : mCurrentSketch.getImgReference();
     }
 
-    /** The positive prompt of the sketch, as typed in the prompt dialog. */
     private String currentPrompt() {
         if (promptTextView != null) {
             CharSequence text = promptTextView.getText();
@@ -776,7 +784,6 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         return prompt == null ? "" : prompt;
     }
 
-    /** Smaller images are enough for the vision models and keep the request small. */
     private static Bitmap scaleForPrompt(Bitmap bitmap) {
         int maxSide = Math.max(bitmap.getWidth(), bitmap.getHeight());
         if (maxSide <= 1280) {
@@ -792,9 +799,9 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         if (isFinishing()) {
             return;
         }
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setMessage(message)
-                .setPositiveButton("OK", null)
+                .setPositiveButton(R.string.ok, null)
                 .show();
     }
 
@@ -806,13 +813,11 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
                         gotoMainActivity();
                     } else {
                         Intent i = result.getData();
-                        if (i != null) {
-                            if (i.getIntExtra("sketchId", -1) != startIntentSketchId) {
-                                clearPath();
-                                i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                                finish();
-                                startActivity(i);
-                            }
+                        if (i != null && i.getIntExtra("sketchId", -1) != startIntentSketchId) {
+                            clearPath();
+                            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            finish();
+                            startActivity(i);
                         }
                     }
                 } else if (result.getResultCode() == Activity.RESULT_OK) {
@@ -844,10 +849,10 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         sdViewerActivityResultLauncher.launch(intent);
     }
 
-    public void saveSketch()  {
+    public void saveSketch() {
         mCurrentSketch = mDrawingView.prepareBitmap(mCurrentSketch, bmRef);
         if (mCurrentSketch.getId() < 0) {
-            long rowId  = db.insertSketch(mCurrentSketch);
+            long rowId = db.insertSketch(mCurrentSketch);
             int sketchID = db.getId4rowid(rowId);
             mCurrentSketch.setId(sketchID);
         } else {
@@ -855,11 +860,13 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         }
     }
 
-    @Override public void onColorSelected(int dialogId, int color) {
+    @Override
+    public void onColorSelected(int dialogId, int color) {
         if (dialogId == 0) {
             mCurrentColor = color;
             mDrawingView.setPaintColor(mCurrentColor);
             circleView.setColor(mCurrentColor);
+            colorButton.setCardBackgroundColor(mCurrentColor);
         } else {
             throw new IllegalStateException("Unexpected value: " + dialogId);
         }
@@ -870,14 +877,13 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
 
     @Override
     public void onEyedropperResult(int color) {
-        showTools();
+        isEyedropperActive = false;
         mDrawingView.setEyedropper(false);
         mCurrentColor = color;
         mDrawingView.setPaintColor(mCurrentColor);
         circleView.setColor(mCurrentColor);
-        eraserButton.setVisibility(View.VISIBLE);
-        moveButton.setVisibility(View.VISIBLE);
-        modeIcon.setImageResource(R.drawable.ic_brush);
+        colorButton.setCardBackgroundColor(mCurrentColor);
+        updateToolStates();
     }
 
     private void pickImage() {
@@ -889,7 +895,7 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
     ActivityResultLauncher<Intent> pickImageLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData()!= null && result.getData().getData() != null) {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null && result.getData().getData() != null) {
                     Uri uri = result.getData().getData();
                     String mimeType = this.getContentResolver().getType(uri);
                     String filePath = null;
@@ -897,31 +903,25 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
                         filePath = Utils.getPathFromUri(uri, this);
                     }
                     bmRef = Utils.getBitmapFromPath(filePath);
-                    imgRef.setImageBitmap(bmRef);
-                    imgRef.setVisibility(View.VISIBLE);
-                    refButton.setVisibility(View.GONE);
+                    updateReferencePreview();
                 }
             });
 
-
     @Override
     public void onSdApiFailure(String requestType, String errMessage) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setMessage("Request Type: " + requestType)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Call Stable Diffusion API failed")
                 .setMessage(errMessage)
-                .setPositiveButton("OK", (dialog, id) -> {});
-        AlertDialog alert = builder.create();
-        if(!isFinishing()) alert.show();
+                .setPositiveButton(R.string.ok, null)
+                .show();
     }
 
     @Override
-    public void onSdApiResponse(String requestType, String responseBody)  {
+    public void onSdApiResponse(String requestType, String responseBody) {
         if ("getComfyuiMode".equals(requestType)) {
             try {
                 Sketch.comfyuiModes = new JSONArray(responseBody);
-            } catch (JSONException ignored) {
-            }
+            } catch (JSONException ignored) {}
         } else if ("getLoras".equals(requestType)) {
             try {
                 Sketch.loraList = new JSONArray(responseBody);

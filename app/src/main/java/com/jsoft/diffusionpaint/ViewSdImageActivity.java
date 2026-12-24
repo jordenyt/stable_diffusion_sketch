@@ -5,13 +5,14 @@ import static java.lang.Math.round;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.ComponentName;
@@ -31,18 +32,19 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.util.DisplayMetrics;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.jsoft.diffusionpaint.component.TouchImageView;
 import com.jsoft.diffusionpaint.dto.ApiResult;
+import com.jsoft.diffusionpaint.dto.SdParam;
+import com.jsoft.diffusionpaint.dto.Sketch;
 import com.jsoft.diffusionpaint.helper.PaintDb;
 import com.jsoft.diffusionpaint.helper.SdApiHelper;
 import com.jsoft.diffusionpaint.helper.SdApiResponseListener;
-import com.jsoft.diffusionpaint.dto.SdParam;
-import com.jsoft.diffusionpaint.dto.Sketch;
 import com.jsoft.diffusionpaint.helper.Utils;
 
 import org.json.JSONException;
@@ -63,20 +65,24 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     public static final String CHANNEL_ID = "foreground_service_channel";
     private static Sketch mCurrentSketch;
     private TouchImageView sdImage;
-    private LinearLayout spinner_bg;
-    private FloatingActionButton sdButton;
-    private FloatingActionButton saveButton;
-    private FloatingActionButton editButton;
-    private FloatingActionButton prevButton;
-    private FloatingActionButton nextButton;
-    private FloatingActionButton backButton;
+    private View spinnerBg;
+    private View topBar;
+    private View bottomBar;
+    private MaterialButton regenButton;
+    private MaterialButton saveButton;
+    private MaterialButton editButton;
+    private ImageButton prevButton;
+    private ImageButton nextButton;
+    private ImageButton backButton;
+    private ImageButton infoButton;
     private TextView txtCount;
     private TextView txtSdStatus;
+    private boolean chromeVisible = true;
+
     public static Bitmap mBitmap = null;
     public static Bitmap inpaintBitmap = null;
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyMMddHHmmss", Locale.getDefault());
     private static SharedPreferences sharedPreferences;
-    //private String aspectRatio;
     @SuppressLint("StaticFieldLeak")
     private static SdApiHelper sdApiHelper;
     public static boolean isCallingDFL = false;
@@ -98,7 +104,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     public static boolean rtQueued = false;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState){
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         boolean isFirstCall = (mBitmap == null && !isCallingAPI);
@@ -133,7 +139,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             }
             apiResultList = null;
             currentResult = 0;
-            remainGen = i.getIntExtra("numGen",1);
+            remainGen = i.getIntExtra("numGen", 1);
             if (sketchId >= 0) {
                 Sketch dbSketch = db.getSketch(sketchId);
                 if (dbSketch != null) {
@@ -176,7 +182,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             apiResultList = new ArrayList<>();
             currentResult = 0;
             savedImageName = null;
-            if (cnMode.equals(Sketch.CN_MODE_ORIGIN)) {
+            if (cnMode != null && cnMode.equals(Sketch.CN_MODE_ORIGIN)) {
                 if (mCurrentSketch.getImgReference() != null) {
                     mBitmap = mCurrentSketch.getImgBgRef(10);
                 } else {
@@ -196,11 +202,6 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         updateScreen();
     }
 
-    /**
-     * Hide the system bars (status + navigation / soft key panel) while this fullscreen
-     * viewer is in the foreground, so the panel never covers the floating buttons.
-     * The bars reappear transiently when the user swipes from the screen edge.
-     */
     private void applyImmersiveMode() {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat controller =
@@ -208,6 +209,27 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         controller.setSystemBarsBehavior(
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         controller.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    private void applyCutoutInsets() {
+        final int basePadH = Math.round(12 * getResources().getDisplayMetrics().density);
+        final int basePadTop = Math.round(12 * getResources().getDisplayMetrics().density);
+        final int baseBottomMargin = Math.round(20 * getResources().getDisplayMetrics().density);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.viewer_root), (v, windowInsets) -> {
+            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            topBar.setPadding(
+                    basePadH + cutout.left,
+                    basePadTop + cutout.top,
+                    basePadH + cutout.right,
+                    0);
+            if (bottomBar.getLayoutParams() instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp =
+                        (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) bottomBar.getLayoutParams();
+                lp.bottomMargin = baseBottomMargin + cutout.bottom;
+                bottomBar.setLayoutParams(lp);
+            }
+            return windowInsets;
+        });
     }
 
     @Override
@@ -232,8 +254,8 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         paint.setColor(Color.RED);
         paint.setAlpha(128);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth((float)(15d * (double)mCurrentSketch.getImgBackground().getWidth() / (double)screenWidth));
-        canvasEdit.drawRect(mCurrentSketch.getRectInpaint(param.sdSize),paint);
+        paint.setStrokeWidth((float) (15d * (double) mCurrentSketch.getImgBackground().getWidth() / (double) screenWidth));
+        canvasEdit.drawRect(mCurrentSketch.getRectInpaint(param.sdSize), paint);
         return bmEdit;
     }
 
@@ -242,44 +264,50 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         handler = new Handler();
         setContentView(R.layout.activity_view_sd_image);
         sdImage = findViewById(R.id.sd_image);
+        topBar = findViewById(R.id.viewer_top_bar);
+        bottomBar = findViewById(R.id.viewer_bottom_bar);
         txtCount = findViewById(R.id.txtCount);
-        spinner_bg = findViewById(R.id.spinner_bg);
-        sdButton = findViewById(R.id.fab_stable_diffusion2);
-        saveButton = findViewById(R.id.fab_save2);
-        backButton = findViewById(R.id.fab_back);
-        prevButton = findViewById(R.id.fab_prev);
-        nextButton = findViewById(R.id.fab_next);
-        editButton = findViewById(R.id.fab_paint_again);
+        spinnerBg = findViewById(R.id.spinner_bg);
+        regenButton = findViewById(R.id.btn_regenerate);
+        saveButton = findViewById(R.id.btn_save);
+        backButton = findViewById(R.id.btn_back);
+        infoButton = findViewById(R.id.btn_info);
+        prevButton = findViewById(R.id.btn_prev);
+        nextButton = findViewById(R.id.btn_next);
+        editButton = findViewById(R.id.btn_paint_again);
         txtSdStatus = findViewById(R.id.txtSdStatus);
+
+        applyCutoutInsets();
 
         if (mBitmap != null) {
             sdImage.setImageBitmap(mBitmap);
         }
         sdImage.setActivity(this);
-        txtCount.setText("");
-        if (apiResultList != null && apiResultList.size() > 0) {
-            txtCount.setText((currentResult + 1) + "/" + apiResultList.size());
-        }
-        sdButton.setOnClickListener(view -> {
-            if (!cnMode.equals(Sketch.CN_MODE_ORIGIN)) callSD4Img();
+        updateCountLabel();
+
+        regenButton.setOnClickListener(view -> {
+            if (!Sketch.CN_MODE_ORIGIN.equals(cnMode)) callSD4Img();
         });
 
-        spinner_bg.setOnTouchListener((v, event) -> true);
+        spinnerBg.setOnTouchListener((v, event) -> true);
+        findViewById(R.id.btn_cancel_gen).setOnClickListener(v -> goBack());
 
         backButton.setOnClickListener(view -> this.goBack());
+        infoButton.setOnClickListener(view -> showInfoDialog());
 
         saveButton.setOnClickListener(view -> {
+            if (savedImageName != null) {
+                Toast.makeText(this, "Already saved.", Toast.LENGTH_SHORT).show();
+                return;
+            }
             showSpinner();
             CompletableFuture.supplyAsync(() -> {
                 saveImage();
                 return "";
-            }).thenRun(() -> {
-                runOnUiThread(() -> {
-                    Toast.makeText(this, "Image saved successfully", Toast.LENGTH_SHORT).show();
-                    hideSpinner();
-                    saveButton.setVisibility(View.GONE);
-                });
-            });
+            }).thenRun(() -> runOnUiThread(() -> {
+                Toast.makeText(this, "Image saved successfully", Toast.LENGTH_SHORT).show();
+                hideSpinner();
+            }));
         });
 
         editButton.setOnClickListener(view -> {
@@ -287,41 +315,106 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             CompletableFuture.supplyAsync(() -> {
                 saveImage();
                 return "";
-            }).thenRun(() -> {
-                runOnUiThread(() -> {
-                    Toast.makeText(this, "Image saved successfully", Toast.LENGTH_SHORT).show();
-                    File picturesDirectory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
-                    File sdSketchFolder = new File(picturesDirectory, sharedPreferences.getString("picFolder", "sdSketch"));
-                    File file = new File(sdSketchFolder, savedImageName);
-                    Intent intent = new Intent(ViewSdImageActivity.this, DrawingActivity.class);
-                    intent.putExtra("sketchId", -2);
-                    intent.putExtra("bitmapPath", file.getAbsolutePath());
-                    intent.putExtra("prompt", mCurrentSketch.getPrompt());
-                    intent.putExtra("negPrompt", mCurrentSketch.getNegPrompt());
-                    if (mCurrentSketch.getId() >= 0) {
-                        intent.putExtra("parentId", mCurrentSketch.getId());
-                    }
-                    //intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    setResult(Activity.RESULT_OK, intent);
-                    clearStaticVar();
-                    MainActivity.isViewingSDImage = false;
-                    finish();
-                });
-            });
+            }).thenRun(() -> runOnUiThread(() -> {
+                Toast.makeText(this, "Image saved successfully", Toast.LENGTH_SHORT).show();
+                File picturesDirectory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+                File sdSketchFolder = new File(picturesDirectory, sharedPreferences.getString("picFolder", "sdSketch"));
+                File file = new File(sdSketchFolder, savedImageName);
+                Intent intent = new Intent(ViewSdImageActivity.this, DrawingActivity.class);
+                intent.putExtra("sketchId", -2);
+                intent.putExtra("bitmapPath", file.getAbsolutePath());
+                intent.putExtra("prompt", mCurrentSketch.getPrompt());
+                intent.putExtra("negPrompt", mCurrentSketch.getNegPrompt());
+                if (mCurrentSketch.getId() >= 0) {
+                    intent.putExtra("parentId", mCurrentSketch.getId());
+                }
+                setResult(Activity.RESULT_OK, intent);
+                clearStaticVar();
+                MainActivity.isViewingSDImage = false;
+                finish();
+            }));
         });
 
-        prevButton.setOnClickListener(view -> {
-            changeResult(-1);
-        });
-
-        nextButton.setOnClickListener(view -> {
-            changeResult(1);
-        });
+        prevButton.setOnClickListener(view -> changeResult(-1));
+        nextButton.setOnClickListener(view -> changeResult(1));
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
-            public void handleOnBackPressed() { goBack();}
+            public void handleOnBackPressed() { goBack(); }
         });
+    }
+
+    public void toggleChrome() {
+        if (spinnerBg.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        chromeVisible = !chromeVisible;
+        int vis = chromeVisible ? View.VISIBLE : View.GONE;
+        topBar.setVisibility(vis);
+        bottomBar.setVisibility(vis);
+    }
+
+    private void showInfoDialog() {
+        String prompt = mCurrentSketch != null && mCurrentSketch.getPrompt() != null ? mCurrentSketch.getPrompt() : "";
+        String neg = mCurrentSketch != null && mCurrentSketch.getNegPrompt() != null ? mCurrentSketch.getNegPrompt() : "";
+        String mode = mCurrentSketch != null && mCurrentSketch.getCnMode() != null ? mCurrentSketch.getCnMode() : "";
+
+        StringBuilder msg = new StringBuilder();
+        msg.append("Mode:\n").append(mode.isEmpty() ? "Unknown" : mode);
+        msg.append("\n\nPrompt:\n").append(prompt.isEmpty() ? "(none)" : prompt);
+        if (!neg.trim().isEmpty()) {
+            msg.append("\n\nNegative prompt:\n").append(neg);
+        }
+        if (savedImageName != null) {
+            msg.append("\n\nSaved file:\n").append(savedImageName);
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.info_title)
+                .setMessage(msg.toString())
+                .setPositiveButton(R.string.ok, null)
+                .show();
+    }
+
+    private void updateCountLabel() {
+        if (apiResultList != null && !apiResultList.isEmpty()) {
+            txtCount.setVisibility(View.VISIBLE);
+            txtCount.setText((currentResult + 1) + " / " + apiResultList.size());
+        } else {
+            txtCount.setVisibility(View.GONE);
+        }
+    }
+
+    private void updateSaveButtonState() {
+        boolean hasResults = apiResultList != null && !apiResultList.isEmpty();
+        if (!hasResults) {
+            saveButton.setVisibility(View.GONE);
+            return;
+        }
+        saveButton.setVisibility(View.VISIBLE);
+        if (savedImageName != null) {
+            saveButton.setText(R.string.saved);
+            saveButton.setIconResource(R.drawable.ic_check);
+            saveButton.setAlpha(0.75f);
+        } else {
+            saveButton.setText(R.string.save);
+            saveButton.setIconResource(R.drawable.ic_save);
+            saveButton.setAlpha(1.0f);
+        }
+    }
+
+    private void updateNavButtons() {
+        boolean multi = apiResultList != null && apiResultList.size() > 1;
+        prevButton.setVisibility(multi ? View.VISIBLE : View.GONE);
+        nextButton.setVisibility(multi ? View.VISIBLE : View.GONE);
+        if (multi) {
+            boolean canPrev = currentResult > 0;
+            boolean canNext = currentResult < apiResultList.size() - 1;
+            prevButton.setEnabled(canPrev);
+            prevButton.setAlpha(canPrev ? 1.0f : 0.35f);
+            nextButton.setEnabled(canNext);
+            nextButton.setAlpha(canNext ? 1.0f : 0.35f);
+        }
     }
 
     public void clearStaticVar() {
@@ -335,6 +428,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     }
 
     public void changeResult(int change) {
+        if (apiResultList == null || apiResultList.isEmpty()) return;
         int newPosition = currentResult + change;
         if (newPosition < 0) {
             newPosition = 0;
@@ -347,15 +441,16 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             savedImageName = r.savedImageName;
             mBitmap = r.mBitmap;
             inpaintBitmap = r.inpaintBitmap;
-            saveButton.setVisibility((savedImageName != null) ? View.GONE : View.VISIBLE);
             sdImage.resetView();
             sdImage.setImageBitmap(mBitmap);
-            txtCount.setText((currentResult + 1) + "/" + apiResultList.size());
+            updateCountLabel();
+            updateSaveButtonState();
+            updateNavButtons();
         }
     }
 
-    private void saveImage()  {
-        if (savedImageName==null) {
+    private void saveImage() {
+        if (savedImageName == null) {
             savedImageName = "sdsketch_" + (mCurrentSketch.getId() >= 0 ? (mCurrentSketch.getId() + "_") : "") + dateFormat.format(new Date()) + ".jpg";
             String exif = mCurrentSketch.getExif();
             if (exif == null || exif.length() < 2) { exif = "{}"; }
@@ -363,57 +458,23 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
                 JSONObject jsonExif = new JSONObject(exif);
                 Date date = new Date();
                 SimpleDateFormat sdf = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss");
-                if (!jsonExif.has("DateTimeOriginal")) {
-                    jsonExif.put("DateTimeOriginal", sdf.format(date));
-                }
-                if (!jsonExif.has("CreateDate")) {
-                    jsonExif.put("CreateDate", sdf.format(date));
-                }
-                if (!jsonExif.has("Make")) {
-                    jsonExif.put("Make", "samsung");
-                }
-                if (!jsonExif.has("Model")) {
-                    jsonExif.put("Model", "SM-S916B");
-                }
-                if (!jsonExif.has("Software")) {
-                    jsonExif.put("Software", "S916BXXU5CWL5");
-                }
-                if (!jsonExif.has("ExposureTime")) {
-                    jsonExif.put("ExposureTime", "0.005");
-                }
-                if (!jsonExif.has("FNumber")) {
-                    jsonExif.put("FNumber", "1.8");
-                }
-                if (!jsonExif.has("ISOSpeedRatings")) {
-                    jsonExif.put("ISOSpeedRatings", "200");
-                }
-                if (!jsonExif.has("FocalLength")) {
-                    jsonExif.put("FocalLength", "5.4 mm");
-                }
-                if (!jsonExif.has("FocalLengthIn35mmFilm")) {
-                    jsonExif.put("FocalLengthIn35mmFilm", "23 mm");
-                }
-                if (!jsonExif.has("MaxApertureValue")) {
-                    jsonExif.put("MaxApertureValue", "1.8");
-                }
-                if (!jsonExif.has("ExposureProgram")) {
-                    jsonExif.put("ExposureProgram", "2");
-                }
-                if (!jsonExif.has("ExposureBiasValue")) {
-                    jsonExif.put("ExposureBiasValue", "0");
-                }
-                if (!jsonExif.has("MeteringMode")) {
-                    jsonExif.put("MeteringMode", "5");
-                }
-                if (!jsonExif.has("WhiteBalance")) {
-                    jsonExif.put("WhiteBalance", "0");
-                }
-                if (!jsonExif.has("Flash")) {
-                    jsonExif.put("Flash", "0");
-                }
-                if (!jsonExif.has("SceneCaptureType")) {
-                    jsonExif.put("SceneCaptureType", "0");
-                }
+                if (!jsonExif.has("DateTimeOriginal")) jsonExif.put("DateTimeOriginal", sdf.format(date));
+                if (!jsonExif.has("CreateDate")) jsonExif.put("CreateDate", sdf.format(date));
+                if (!jsonExif.has("Make")) jsonExif.put("Make", "samsung");
+                if (!jsonExif.has("Model")) jsonExif.put("Model", "SM-S916B");
+                if (!jsonExif.has("Software")) jsonExif.put("Software", "S916BXXU5CWL5");
+                if (!jsonExif.has("ExposureTime")) jsonExif.put("ExposureTime", "0.005");
+                if (!jsonExif.has("FNumber")) jsonExif.put("FNumber", "1.8");
+                if (!jsonExif.has("ISOSpeedRatings")) jsonExif.put("ISOSpeedRatings", "200");
+                if (!jsonExif.has("FocalLength")) jsonExif.put("FocalLength", "5.4 mm");
+                if (!jsonExif.has("FocalLengthIn35mmFilm")) jsonExif.put("FocalLengthIn35mmFilm", "23 mm");
+                if (!jsonExif.has("MaxApertureValue")) jsonExif.put("MaxApertureValue", "1.8");
+                if (!jsonExif.has("ExposureProgram")) jsonExif.put("ExposureProgram", "2");
+                if (!jsonExif.has("ExposureBiasValue")) jsonExif.put("ExposureBiasValue", "0");
+                if (!jsonExif.has("MeteringMode")) jsonExif.put("MeteringMode", "5");
+                if (!jsonExif.has("WhiteBalance")) jsonExif.put("WhiteBalance", "0");
+                if (!jsonExif.has("Flash")) jsonExif.put("Flash", "0");
+                if (!jsonExif.has("SceneCaptureType")) jsonExif.put("SceneCaptureType", "0");
                 exif = jsonExif.toString();
             } catch (JSONException ignored) {}
             Utils.saveBitmapToExternalStorage(this, mBitmap, sharedPreferences.getString("picFolder", "sdSketch"), savedImageName, exif);
@@ -426,15 +487,11 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             String sdBaseUrl = sharedPreferences.getString("dflApiAddress", "");
             String runningJobId = (mBound && mService != null) ? mService.getJobId() : null;
             if (runningJobId != null && !runningJobId.isEmpty()) {
-                // Cancel this job only - other jobs in the queue keep running.
                 sdApiHelper.cancelJob(sdBaseUrl, runningJobId);
             } else {
-                // No job id known (very old gateway): fall back to the global interrupt.
                 sdApiHelper.sendRequest("interrupt", sdBaseUrl, "/comfyui_interrupt", null, "GET");
             }
             isInterrupted = true;
-            // The workflow is interrupted: drop the spinner overlay and show the
-            // page that was underneath it again.
             restoreScreen();
         } else if (isCallingAPI) {
             // do Nothing
@@ -442,22 +499,15 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             clearStaticVar();
             Intent intent = new Intent(ViewSdImageActivity.this, DrawingActivity.class);
             intent.putExtra("sketchId", mCurrentSketch.getId());
-            //intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
             MainActivity.isViewingSDImage = false;
             setResult(Activity.RESULT_CANCELED, intent);
             finish();
         }
     }
 
-    /**
-     * Remove the spinner overlay and restore the screen that was visible before
-     * the job started. Used when a running job is interrupted.
-     */
     private void restoreScreen() {
         runOnUiThread(() -> {
-            if (isFinishing()) {
-                return;
-            }
+            if (isFinishing()) return;
             isCallingDFL = false;
             isCallingAPI = false;
             txtSdStatus.setText("Cancelled.");
@@ -465,11 +515,6 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         });
     }
 
-    /**
-     * The running job was interrupted (cancelled from here or from the gateway).
-     * The spinner overlay is removed so the user sees the screen that was
-     * underneath it again instead of an endless loading screen.
-     */
     public void onJobInterrupted() {
         restoreScreen();
     }
@@ -477,7 +522,6 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     @Override
     protected void onStart() {
         super.onStart();
-        // Bind to LocalService.
         Intent intent = new Intent(this, ViewSdImageService.class);
         bindService(intent, connection, Context.BIND_AUTO_CREATE);
     }
@@ -514,10 +558,9 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         super.onResume();
     }
 
-    private ServiceConnection connection = new ServiceConnection() {
+    private final ServiceConnection connection = new ServiceConnection() {
         @Override
-        public void onServiceConnected(ComponentName className,
-                                       IBinder service) {
+        public void onServiceConnected(ComponentName className, IBinder service) {
             ViewSdImageService.ViewSdImageBinder binder = (ViewSdImageService.ViewSdImageBinder) service;
             mService = binder.getService();
             mService.setActivity(ViewSdImageActivity.this);
@@ -528,6 +571,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         public void onBindingDied(ComponentName className) {
             mBound = false;
         }
+
         @Override
         public void onServiceDisconnected(ComponentName arg0) {
             mBound = false;
@@ -540,40 +584,36 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
 
     private void showSpinner() {
         txtSdStatus.setText("Working...");
-        spinner_bg.setVisibility(View.VISIBLE);
-        sdButton.setVisibility(View.GONE);
-        saveButton.setVisibility(View.GONE);
-        backButton.setVisibility(View.GONE);
-        prevButton.setVisibility(View.GONE);
-        nextButton.setVisibility(View.GONE);
-        editButton.setVisibility(View.GONE);
+        spinnerBg.setVisibility(View.VISIBLE);
+        topBar.setVisibility(View.GONE);
+        bottomBar.setVisibility(View.GONE);
     }
 
     private void hideSpinner() {
+        spinnerBg.setVisibility(View.GONE);
+        chromeVisible = true;
+        topBar.setVisibility(View.VISIBLE);
+        bottomBar.setVisibility(View.VISIBLE);
 
-        spinner_bg.setVisibility(View.GONE);
-        sdButton.setVisibility((mCurrentSketch.getCnMode().equals(Sketch.CN_MODE_ORIGIN)) ? View.GONE : View.VISIBLE);
-
-        saveButton.setVisibility((savedImageName != null) || (apiResultList.size() == 0) ? View.GONE : View.VISIBLE);
-        backButton.setVisibility(View.VISIBLE);
-        prevButton.setVisibility((apiResultList.size() > 1) ? View.VISIBLE : View.GONE);
-        nextButton.setVisibility((apiResultList.size() > 1) ? View.VISIBLE : View.GONE);
-        
-        editButton.setVisibility((apiResultList.size() > 0) ? View.VISIBLE : View.GONE);
+        boolean isOrigin = Sketch.CN_MODE_ORIGIN.equals(mCurrentSketch.getCnMode());
+        regenButton.setVisibility(isOrigin ? View.GONE : View.VISIBLE);
+        editButton.setVisibility(apiResultList != null && !apiResultList.isEmpty() ? View.VISIBLE : View.GONE);
+        updateSaveButtonState();
+        updateNavButtons();
+        updateCountLabel();
     }
 
     @Override
     public void onSdApiFailure(String requestType, String errMessage) {
         updateScreen();
         handler.removeCallbacksAndMessages(null);
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Call Stable Diffusion API failed (" + requestType + ")")
-                .setMessage(errMessage)
-                .setPositiveButton("OK", (dialog, id) -> {
-                    //hideSpinner();
-                });
-        AlertDialog alert = builder.create();
-        if (!isFinishing()) alert.show();
+        if (!isFinishing()) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Generation failed (" + requestType + ")")
+                    .setMessage(errMessage)
+                    .setPositiveButton(R.string.ok, null)
+                    .show();
+        }
     }
 
     public void updateStatus(String progress) {
@@ -583,11 +623,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     public void callSD4Img() {
         clearStaticVar();
         if (mBound) {
-            String sdBaseUrl = "";
-
             Intent intent = new Intent(this, ViewSdImageService.class);
-            String requestType;
-            JSONObject jsonObject;
             int batchSize = 1;
             try {
                 if (remainGen > 0) {
@@ -596,24 +632,20 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
                 }
             } catch (Exception ignored) {}
 
-            if (mCurrentSketch.getCnMode().startsWith(Sketch.CN_MODE_COMFYUI)) {
-                requestType = "comfyui";
-                jsonObject = sdApiHelper.getComfyuiJSON(mCurrentSketch, batchSize);
-                sdBaseUrl = sharedPreferences.getString("dflApiAddress", "");
+            if (mCurrentSketch.getCnMode() != null && mCurrentSketch.getCnMode().startsWith(Sketch.CN_MODE_COMFYUI)) {
+                JSONObject jsonObject = sdApiHelper.getComfyuiJSON(mCurrentSketch, batchSize);
+                String sdBaseUrl = sharedPreferences.getString("dflApiAddress", "");
                 mService.setObject(sdBaseUrl, jsonObject);
-                intent.putExtra("requestType", requestType);
+                intent.putExtra("requestType", "comfyui");
                 startService(intent);
             }
         } else {
-            Handler h = new Handler();
-            h.postDelayed(this::callSD4Img, 200);
+            new Handler().postDelayed(this::callSD4Img, 200);
         }
     }
 
     @Override
-    public void onSdApiResponse(String requestType, String responseBody) {
-
-    }
+    public void onSdApiResponse(String requestType, String responseBody) {}
 
     public static void addResult(String requestType, String infoTexts) {
         ApiResult r = new ApiResult();
@@ -622,12 +654,11 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
         if (inpaintBitmap != null) {
             r.inpaintBitmap = inpaintBitmap.copy(inpaintBitmap.getConfig(), true);
         }
-        if (infoTexts == null && apiResultList != null && apiResultList.size() > 0 ) {
+        if (infoTexts == null && apiResultList != null && !apiResultList.isEmpty()) {
             r.infoTexts = apiResultList.get(currentResult).infoTexts;
         } else {
             r.infoTexts = infoTexts;
         }
-        //r.savedImageName = savedImageName;
         apiResultList.add(r);
         currentResult = apiResultList.size() - 1;
     }
@@ -635,7 +666,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     public void updateScreen() {
         sdImage.resetView();
         sdImage.setImageBitmap(mBitmap);
-        txtCount.setText(apiResultList.size() > 0 ? (currentResult + 1) + "/" + apiResultList.size() : "");
+        updateCountLabel();
 
         handler.removeCallbacksAndMessages(null);
 
@@ -647,7 +678,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     }
 
     public void processResultBitmap(String requestType, List<Bitmap> results, List<String> listInfotext) {
-        for (int i=0; i<results.size();i++) {
+        for (int i = 0; i < results.size(); i++) {
             if (results.get(i) != null) {
                 mBitmap = results.get(i);
                 if (!"txt2img".equals(requestType)) {
@@ -683,14 +714,14 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
             canvasEdit.drawBitmap(mCurrentSketch.getImgBackground(), null, new RectF(0, 0, bmEdit.getWidth(), bmEdit.getHeight()), null);
             canvasEdit.drawBitmap(mBitmap, null, mCurrentSketch.getRectInpaint(param.sdSize), null);
             RectF partialRect = mCurrentSketch.getRectInpaint(param.sdSize);
-            double ratio = (double)max(partialRect.width(), partialRect.height()) / param.sdSize;
-            int boundary = (int) round(param.maskBlur * (param.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH)?1:0) * ratio);
-            mBitmap = mCurrentSketch.getImgBgMerge(bmEdit, boundary, (int)round((param.maskBlur + 10) * ratio));
+            double ratio = (double) max(partialRect.width(), partialRect.height()) / param.sdSize;
+            int boundary = (int) round(param.maskBlur * (param.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH) ? 1 : 0) * ratio);
+            mBitmap = mCurrentSketch.getImgBgMerge(bmEdit, boundary, (int) round((param.maskBlur + 10) * ratio));
         } else if (param.type.equals(SdParam.SD_MODE_TYPE_INPAINT)) {
             inpaintBitmap = mBitmap.copy(mBitmap.getConfig(), true);
-            double ratio = (double)max(mCurrentSketch.getImgBackground().getWidth(), mCurrentSketch.getImgBackground().getHeight()) / param.sdSize;
-            int boundary = (int) round(param.maskBlur * (param.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH)?1:0) * ratio);
-            mBitmap = mCurrentSketch.getImgBgMerge(inpaintBitmap, boundary, (int)round((param.maskBlur + 10) * ratio));
+            double ratio = (double) max(mCurrentSketch.getImgBackground().getWidth(), mCurrentSketch.getImgBackground().getHeight()) / param.sdSize;
+            int boundary = (int) round(param.maskBlur * (param.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH) ? 1 : 0) * ratio);
+            mBitmap = mCurrentSketch.getImgBgMerge(inpaintBitmap, boundary, (int) round((param.maskBlur + 10) * ratio));
         }
     }
 }

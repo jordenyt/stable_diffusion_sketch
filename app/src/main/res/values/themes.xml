@@ -1,11 +1,36 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
     <style name="Base.Theme.DiffusionPaint" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <item name="colorPrimary">@color/light_blue_900</item>
-        <!-- The window is edge-to-edge, so the system bars are drawn over the
-             activity background. Draw them transparent and use dark icons so
-             the status bar and the navigation bar stay readable. -->
+        <item name="colorPrimary">@color/md_primary</item>
+        <item name="colorOnPrimary">@color/md_on_primary</item>
+        <item name="colorPrimaryContainer">@color/md_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/md_on_primary_container</item>
+
+        <item name="colorSecondary">@color/md_secondary</item>
+        <item name="colorOnSecondary">@color/md_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/md_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/md_on_secondary_container</item>
+
+        <item name="colorTertiary">@color/md_tertiary</item>
+        <item name="colorOnTertiary">@color/md_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/md_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/md_on_tertiary_container</item>
+
+        <item name="colorError">@color/md_error</item>
+        <item name="colorOnError">@color/md_on_error</item>
+        <item name="colorErrorContainer">@color/md_error_container</item>
+        <item name="colorOnErrorContainer">@color/md_on_error_container</item>
+
+        <item name="android:colorBackground">@color/md_surface</item>
+        <item name="colorSurface">@color/md_surface</item>
+        <item name="colorSurfaceContainerLowest">@color/md_surface_card</item>
+        <item name="colorSurfaceContainerLow">@color/md_surface_card</item>
+        <item name="colorSurfaceContainer">@color/md_surface_variant</item>
+        <item name="colorSurfaceContainerHigh">@color/md_surface_variant</item>
+        <item name="colorSurfaceVariant">@color/md_surface_variant</item>
+        <item name="colorOnSurface">@color/md_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/md_on_surface_variant</item>
+        <item name="colorOutlineVariant">@color/md_outline_variant</item>
+
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -14,7 +39,10 @@
 
     <style name="Theme.DiffusionPaint" parent="Base.Theme.DiffusionPaint" />
 
-    <style name="Theme.DiffusionPaintFullScreen" parent="Theme.DiffusionPaint" >
+    <style name="Theme.DiffusionPaintFullScreen" parent="Theme.DiffusionPaint">
         <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@color/studio_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

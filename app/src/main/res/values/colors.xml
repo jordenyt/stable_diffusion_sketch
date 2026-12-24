@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Legacy colors kept for compatibility -->
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
@@ -12,4 +13,71 @@
     <color name="light_blue_A200">#FF40C4FF</color>
     <color name="light_blue_A400">#FF00B0FF</color>
     <color name="black_overlay">#66000000</color>
+
+    <!-- Studio Slate & Electric Indigo — Light -->
+    <color name="md_primary">#FF1D5BD6</color>
+    <color name="md_on_primary">#FFFFFFFF</color>
+    <color name="md_primary_container">#FFDCE7FF</color>
+    <color name="md_on_primary_container">#FF0B2559</color>
+    <color name="md_secondary">#FF475569</color>
+    <color name="md_on_secondary">#FFFFFFFF</color>
+    <color name="md_secondary_container">#FFE6ECF5</color>
+    <color name="md_on_secondary_container">#FF1E293B</color>
+    <color name="md_tertiary">#FFD97706</color>
+    <color name="md_on_tertiary">#FFFFFFFF</color>
+    <color name="md_tertiary_container">#FFFEF3C7</color>
+    <color name="md_on_tertiary_container">#FF78350F</color>
+    <color name="md_surface">#FFF6F8FB</color>
+    <color name="md_surface_card">#FFFFFFFF</color>
+    <color name="md_surface_variant">#FFE9EEF5</color>
+    <color name="md_on_surface">#FF111827</color>
+    <color name="md_on_surface_variant">#FF526071</color>
+    <color name="md_outline_variant">#FFD5DDE8</color>
+    <color name="md_error">#FFDC2626</color>
+    <color name="md_on_error">#FFFFFFFF</color>
+    <color name="md_error_container">#FFFEE2E2</color>
+    <color name="md_on_error_container">#FF7F1D1D</color>
+
+    <!-- Studio Slate & Electric Indigo — Dark -->
+    <color name="md_dark_primary">#FF80A8FF</color>
+    <color name="md_dark_on_primary">#FF072052</color>
+    <color name="md_dark_primary_container">#FF183570</color>
+    <color name="md_dark_on_primary_container">#FFDCE7FF</color>
+    <color name="md_dark_secondary">#FF94A3B8</color>
+    <color name="md_dark_on_secondary">#FF0F172A</color>
+    <color name="md_dark_secondary_container">#FF232A38</color>
+    <color name="md_dark_on_secondary_container">#FFDCE3F0</color>
+    <color name="md_dark_tertiary">#FFF59E0B</color>
+    <color name="md_dark_on_tertiary">#FF1F1300</color>
+    <color name="md_dark_tertiary_container">#FF452905</color>
+    <color name="md_dark_on_tertiary_container">#FFFDE68A</color>
+    <color name="md_dark_surface">#FF0F1218</color>
+    <color name="md_dark_surface_card">#FF171C26</color>
+    <color name="md_dark_surface_variant">#FF212836</color>
+    <color name="md_dark_on_surface">#FFF1F5F9</color>
+    <color name="md_dark_on_surface_variant">#FF94A3B8</color>
+    <color name="md_dark_outline_variant">#FF2C3546</color>
+    <color name="md_dark_error">#FFF87171</color>
+    <color name="md_dark_on_error">#FF450A0A</color>
+    <color name="md_dark_error_container">#FF7F1D1D</color>
+    <color name="md_dark_on_error_container">#FFFEE2E2</color>
+
+    <!-- Always-dark Studio palette (Drawing Canvas & Result Viewer) -->
+    <color name="studio_bg">#FF111318</color>
+    <color name="studio_pill_bg">#DC1B1F29</color>
+    <color name="studio_card_bg">#F21B1F29</color>
+    <color name="studio_overlay_bg">#D90F1218</color>
+    <color name="studio_stroke">#2EFFFFFF</color>
+    <color name="studio_divider">#26FFFFFF</color>
+    <color name="studio_tool_active">#FF3B82F6</color>
+    <color name="studio_ai_accent">#FFF59E0B</color>
+    <color name="studio_text_primary">#FFF8FAFC</color>
+    <color name="studio_text_secondary">#FF94A3B8</color>
+    <color name="studio_preview_bg">#FF232834</color>
+
+    <!-- Status indicators -->
+    <color name="status_connected">#FF10B981</color>
+    <color name="status_warning">#FFF59E0B</color>
+    <color name="status_offline">#FFEF4444</color>
+    <color name="status_idle">#FF94A3B8</color>
 </resources>

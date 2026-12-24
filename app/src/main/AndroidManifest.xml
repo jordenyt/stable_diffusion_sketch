@@ -41,6 +41,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.DiffusionPaint" />
+        <activity
             android:name=".ViewSdImageActivity"
             android:configChanges="keyboardHidden|screenSize"
             android:exported="true"

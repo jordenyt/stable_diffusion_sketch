@@ -452,7 +452,7 @@ public class PromptGenService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_magic_pen)
+                .setSmallIcon(R.drawable.ic_magic)
                 .setContentTitle(title.isEmpty() ? "Generating prompt" : title)
                 .setContentText(text)
                 .setOngoing(true)
