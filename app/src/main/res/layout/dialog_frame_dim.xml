@@ -13,52 +13,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
-        android:text="Output size (long edge)"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/chip_group_size"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:selectionRequired="true"
-        app:singleSelection="true">
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_size_512"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="512px" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_size_768"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="768px" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_size_1024"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="1024px" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_size_1280"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="1280px" />
-    </com.google.android.material.chip.ChipGroup>
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="8dp"
         android:text="@string/aspect_ratio_label"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="13sp"
@@ -98,5 +52,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="16:9" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chip_aspect_9_16"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="9:16" />
     </com.google.android.material.chip.ChipGroup>
 </LinearLayout>

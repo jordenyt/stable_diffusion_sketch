@@ -165,6 +165,9 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
                     case Sketch.ASPECT_RATIO_WIDE:
                         mCurrentSketch.setImgBackground(Bitmap.createBitmap(80, 45, Bitmap.Config.ARGB_8888));
                         break;
+                    case Sketch.ASPECT_RATIO_TALL:
+                        mCurrentSketch.setImgBackground(Bitmap.createBitmap(45, 80, Bitmap.Config.ARGB_8888));
+                        break;
                     default:
                         mCurrentSketch.setImgBackground(Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888));
                         break;
@@ -706,22 +709,25 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
 
     public static void updateMBitmap() {
         SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode());
+        boolean isSketch = sdApiHelper.usesSketchInput(mCurrentSketch.getCnMode());
+        int effectiveSdSize = param.sdSize > 0 ? param.sdSize : 1024;
+        int maskBlur = max(0, param.maskBlur);
 
         if (param.inpaintPartial == SdParam.INPAINT_PARTIAL) {
             inpaintBitmap = mBitmap.copy(mBitmap.getConfig(), true);
             Bitmap bmEdit = Bitmap.createBitmap(mCurrentSketch.getImgBackground().getWidth(), mCurrentSketch.getImgBackground().getHeight(), Bitmap.Config.ARGB_8888);
             Canvas canvasEdit = new Canvas(bmEdit);
             canvasEdit.drawBitmap(mCurrentSketch.getImgBackground(), null, new RectF(0, 0, bmEdit.getWidth(), bmEdit.getHeight()), null);
-            canvasEdit.drawBitmap(mBitmap, null, mCurrentSketch.getRectInpaint(param.sdSize), null);
-            RectF partialRect = mCurrentSketch.getRectInpaint(param.sdSize);
-            double ratio = (double) max(partialRect.width(), partialRect.height()) / param.sdSize;
-            int boundary = (int) round(param.maskBlur * (param.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH) ? 1 : 0) * ratio);
-            mBitmap = mCurrentSketch.getImgBgMerge(bmEdit, boundary, (int) round((param.maskBlur + 10) * ratio));
-        } else if (param.type.equals(SdParam.SD_MODE_TYPE_INPAINT)) {
+            canvasEdit.drawBitmap(mBitmap, null, mCurrentSketch.getRectInpaint(effectiveSdSize), null);
+            RectF partialRect = mCurrentSketch.getRectInpaint(effectiveSdSize);
+            double ratio = (double) max(partialRect.width(), partialRect.height()) / effectiveSdSize;
+            int boundary = (int) round(maskBlur * (isSketch ? 1 : 0) * ratio);
+            mBitmap = mCurrentSketch.getImgBgMerge(bmEdit, boundary, (int) round((maskBlur + 10) * ratio));
+        } else if (SdParam.SD_MODE_TYPE_INPAINT.equals(param.type)) {
             inpaintBitmap = mBitmap.copy(mBitmap.getConfig(), true);
-            double ratio = (double) max(mCurrentSketch.getImgBackground().getWidth(), mCurrentSketch.getImgBackground().getHeight()) / param.sdSize;
-            int boundary = (int) round(param.maskBlur * (param.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH) ? 1 : 0) * ratio);
-            mBitmap = mCurrentSketch.getImgBgMerge(inpaintBitmap, boundary, (int) round((param.maskBlur + 10) * ratio));
+            double ratio = (double) max(mCurrentSketch.getImgBackground().getWidth(), mCurrentSketch.getImgBackground().getHeight()) / effectiveSdSize;
+            int boundary = (int) round(maskBlur * (isSketch ? 1 : 0) * ratio);
+            mBitmap = mCurrentSketch.getImgBgMerge(inpaintBitmap, boundary, (int) round((maskBlur + 10) * ratio));
         }
     }
 }

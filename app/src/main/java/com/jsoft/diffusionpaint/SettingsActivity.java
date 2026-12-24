@@ -40,6 +40,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 import com.jsoft.diffusionpaint.dto.SdParam;
 import com.jsoft.diffusionpaint.dto.Sketch;
+import com.jsoft.diffusionpaint.helper.PromptSheetHelper;
 import com.jsoft.diffusionpaint.helper.SdApiHelper;
 import com.jsoft.diffusionpaint.helper.SdApiResponseListener;
 import com.jsoft.diffusionpaint.helper.Utils;
@@ -68,9 +69,6 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
     private TextView valGatewayAddress;
     private View statusDot;
     private TextView valOutputDim;
-    private TextView valSteps;
-    private TextView valCfg;
-    private TextView valMaskBlur;
     private TextView valBatchSize;
     private TextView valCanvasDim;
     private TextView valPicFolder;
@@ -122,9 +120,6 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         valGatewayAddress = findViewById(R.id.val_gateway_address);
         statusDot = findViewById(R.id.settings_status_dot);
         valOutputDim = findViewById(R.id.val_output_dim);
-        valSteps = findViewById(R.id.val_steps);
-        valCfg = findViewById(R.id.val_cfg);
-        valMaskBlur = findViewById(R.id.val_mask_blur);
         valBatchSize = findViewById(R.id.val_batch_size);
         valCanvasDim = findViewById(R.id.val_canvas_dim);
         valPicFolder = findViewById(R.id.val_pic_folder);
@@ -147,12 +142,6 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         findViewById(R.id.btn_service_stop).setOnClickListener(v -> sendServiceCommand("/stop_comfyui"));
 
         findViewById(R.id.row_output_dim).setOnClickListener(v -> showOutputDimenDialog());
-        findViewById(R.id.row_steps).setOnClickListener(v ->
-                showTextInputDialog("defaultSteps", "Default Steps", "Integer from 1 to 150", "30"));
-        findViewById(R.id.row_cfg).setOnClickListener(v ->
-                showTextInputDialog("defaultCfgScale", "Default CFG Scale", "Decimal from 1.0 to 30.0", "7.0"));
-        findViewById(R.id.row_mask_blur).setOnClickListener(v ->
-                showTextInputDialog("inpaintMaskBlur", "Inpaint Mask Blur (px)", "Integer from 0 to 64", "10"));
         findViewById(R.id.row_batch_size).setOnClickListener(v ->
                 showTextInputDialog("maxBatchSize", "Maximum Batch Size", "Integer (high values can cause OOM)", "1"));
         findViewById(R.id.row_canvas_dim).setOnClickListener(v ->
@@ -229,13 +218,9 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         valGatewayAddress.setText(TextUtils.isEmpty(url) ? getString(R.string.gateway_not_configured) : url);
         updateStatusDot();
 
-        int prefSize = readPrefInt("sdImageSize", 768);
         String prefAspect = readPrefString("sdImageAspect", Sketch.ASPECT_RATIO_SQUARE);
-        valOutputDim.setText(prefSize + "px · " + formatAspect(prefAspect));
+        valOutputDim.setText(formatAspect(prefAspect));
 
-        valSteps.setText(readPrefString("defaultSteps", "30"));
-        valCfg.setText(readPrefString("defaultCfgScale", "7.0"));
-        valMaskBlur.setText(readPrefString("inpaintMaskBlur", "10") + " px");
         valBatchSize.setText(readPrefString("maxBatchSize", "1"));
         valCanvasDim.setText(readPrefString("canvasDim", "3840") + " px");
         valPicFolder.setText("/Pictures/" + readPrefString("picFolder", "sdSketch"));
@@ -299,7 +284,8 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
                     String name = modeConfig.getString("name");
                     String title = modeConfig.getString("title");
                     String prefKey = "modeComyui" + name;
-                    String defaultJson = modeConfig.getJSONObject("default").toString();
+                    JSONObject defaultObj = modeConfig.optJSONObject("default");
+                    String defaultJson = defaultObj != null ? defaultObj.toString() : "{}";
                     boolean isCustomized = sharedPreferences.contains(prefKey);
                     if (isCustomized) {
                         customizedCount++;
@@ -344,44 +330,23 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         if (Sketch.ASPECT_RATIO_PORTRAIT.equals(aspect)) return "Portrait (3:4)";
         if (Sketch.ASPECT_RATIO_LANDSCAPE.equals(aspect)) return "Landscape (4:3)";
         if (Sketch.ASPECT_RATIO_WIDE.equals(aspect)) return "Wide (16:9)";
+        if (Sketch.ASPECT_RATIO_TALL.equals(aspect)) return "Tall (9:16)";
         return "Square (1:1)";
     }
 
     private void showOutputDimenDialog() {
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_frame_dim, null);
-        ChipGroup sizeGroup = dialogView.findViewById(R.id.chip_group_size);
         ChipGroup aspectGroup = dialogView.findViewById(R.id.chip_group_aspect);
 
-        int prefSize = readPrefInt("sdImageSize", 768);
-        int sizeId = prefSize == 512 ? R.id.chip_size_512
-                : prefSize == 1024 ? R.id.chip_size_1024
-                : prefSize == 1280 ? R.id.chip_size_1280
-                : R.id.chip_size_768;
-        sizeGroup.check(sizeId);
-
-        String prefAspect = sharedPreferences.getString("sdImageAspect", Sketch.ASPECT_RATIO_SQUARE);
-        int aspectId = Sketch.ASPECT_RATIO_PORTRAIT.equals(prefAspect) ? R.id.chip_aspect_3_4
-                : Sketch.ASPECT_RATIO_LANDSCAPE.equals(prefAspect) ? R.id.chip_aspect_4_3
-                : Sketch.ASPECT_RATIO_WIDE.equals(prefAspect) ? R.id.chip_aspect_16_9
-                : R.id.chip_aspect_1_1;
-        aspectGroup.check(aspectId);
+        String prefAspect = readPrefString("sdImageAspect", Sketch.ASPECT_RATIO_SQUARE);
+        aspectGroup.check(PromptSheetHelper.aspectChipId(prefAspect));
 
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Output Size & Aspect Ratio")
+                .setTitle("Default Aspect Ratio")
                 .setView(dialogView)
                 .setPositiveButton(R.string.ok, (dialog, which) -> {
-                    int checkedSize = sizeGroup.getCheckedChipId();
-                    int ipSize = checkedSize == R.id.chip_size_512 ? 512
-                            : checkedSize == R.id.chip_size_1024 ? 1024
-                            : checkedSize == R.id.chip_size_1280 ? 1280
-                            : 768;
-                    int checkedAspect = aspectGroup.getCheckedChipId();
-                    String ipAspect = checkedAspect == R.id.chip_aspect_3_4 ? Sketch.ASPECT_RATIO_PORTRAIT
-                            : checkedAspect == R.id.chip_aspect_4_3 ? Sketch.ASPECT_RATIO_LANDSCAPE
-                            : checkedAspect == R.id.chip_aspect_16_9 ? Sketch.ASPECT_RATIO_WIDE
-                            : Sketch.ASPECT_RATIO_SQUARE;
+                    String ipAspect = PromptSheetHelper.aspectFromChipGroup(aspectGroup);
                     sharedPreferences.edit()
-                            .putInt("sdImageSize", ipSize)
                             .putString("sdImageAspect", ipAspect)
                             .apply();
                     refreshValues();
@@ -448,9 +413,10 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
 
     private boolean isValidModeJson(String json) {
         try {
+            new JSONObject(json);
             new Gson().fromJson(json, SdParam.class);
             return true;
-        } catch (JsonSyntaxException ex) {
+        } catch (JSONException | JsonSyntaxException ex) {
             return false;
         }
     }

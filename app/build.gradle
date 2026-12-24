@@ -10,8 +10,8 @@ android {
         applicationId "com.jsoft.diffusionpaint"
         minSdk 26
         targetSdk 37
-        versionCode 64
-        versionName "v2.0.0"
+        versionCode 65
+        versionName "v2.0.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

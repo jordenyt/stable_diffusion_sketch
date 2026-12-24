@@ -20,10 +20,10 @@ Sketch on your Android phone or tablet and turn your drawing into an AI image. T
 - 🖼️ **Four ways in** — blank canvas, text-to-image, image from gallery, camera capture, or share an image into the app from any other app
 - ✨ **AI generation** — text-to-image, image-to-image (sketch), inpainting, reference-guided generation, upscaling, and video powered by workflows published by ComfyuiGW
 - 🧠 **AI Prompt** — run a text or vision workflow (caption / prompt enhancer) from the gateway to expand or rewrite your prompt
-- 📎 **Reference image & smart tools** — attach a reference image in the dock (long-press to remove), LoRA & phrase autocompletion, aspect ratios (`1:1`, `3:4`, `4:3`, `16:9`), batch count `1–10`, and output size `512–1280px`
+- 📎 **Reference image & smart tools** — attach a reference image in the dock (long-press to remove), LoRA & phrase autocompletion, aspect ratios (`1:1`, `3:4`, `4:3`, `16:9`, `9:16`), and batch count `1–10`
 - 📈 **Live status & background progress** — gateway connection status pill on the Home screen, foreground notification with node progress and queue position, and scoped per-job cancellation
 - 🗂️ **Project gallery** — responsive card grid grouping iterations as projects with stack badges, long-press to delete, and EXIF metadata written to exported JPEGs
-- ⚙️ **Settings & backup** — gateway URL, backend service commands, default steps/CFG/size/batch/blur/canvas size, prompt prefix & postfix, default negative prompt, auto-complete phrases, per-mode JSON overrides, and JSON import/export
+- ⚙️ **Settings & backup** — gateway URL, backend service commands, default aspect ratio, max batch size, canvas max size, prompt prefix & postfix, default negative prompt, auto-complete phrases, per-mode JSON overrides, and JSON import/export
 
 ## Screenshots
 
@@ -60,7 +60,7 @@ The app does not embed any Stable Diffusion backend. It fetches published **mode
 
 | Step | Gateway endpoint | Purpose |
 |------|------------------|---------|
-| Mode list | `GET /mode_config` | Modes with their title, type, defaults, and fields |
+| Mode list | `GET /mode_config` | Modes with their title, top-level `type`, optional `default`, and `fields` |
 | LoRA list | `GET /loras` | `<lora:...>` autocompletion in the prompt box |
 | Submit | `POST /comfyui_workflow` | Returns a `job_id` |
 | Status | `GET /comfyui_status?job_id=…` | Progress, current node, and queue position |
@@ -88,18 +88,19 @@ Parameters can be set at multiple levels for flexible workflow control:
 
 | Parameter | Description | App | Mode | Prompt |
 |-----------|-------------|-----|------|--------|
-| `$size` | Output image long side | ✓ | ✓ | ✓ |
-| `$width` | Output width | | ✓ | ✓ |
-| `$height` | Output height | | ✓ | ✓ |
-| `$batchSize` | Outputs per run | ✓ | ✓ | ✓ |
-| `$cfg` | CFG scale | ✓ | ✓ | ✓ |
-| `$steps` | Sampling steps | ✓ | ✓ | ✓ |
-| `$denoise` | Denoise strength | ✓ | ✓ | ✓ |
-| `$negative` | Negative prompt | ✓ | ✓ | ✓ |
-| `$maskBlur` | Inpaint mask blur in pixels | ✓ | ✓ | ✓ |
+| `$background` | Clean raw canvas background | | ✓ | |
+| `$sketch` | Composited background + painted strokes | | ✓ | |
+| `$mask` | Inpaint mask derived from painted strokes | | ✓ | |
+| `$reference` | Attached reference image | | ✓ | |
+| `$size` | Output image long side (`sdSize`) | | ✓ | ✓ |
+| `$width` | Output width (derived from `sdSize`) | | ✓ | ✓ |
+| `$height` | Output height (derived from `sdSize`) | | ✓ | ✓ |
+| `$batchSize` | Outputs per run | ✓ | | ✓ |
 | `$positive` | Positive prompt | | | ✓ |
+| `$negative` | Negative prompt | ✓ | | ✓ |
+| `$steps`, `$cfg`, `$denoise`, `$maskBlur`, `$<param>` | Resolved generically from `default` / override JSON (omitted if unset) | | ✓ | ✓ |
 
-Inline `<key: value>` tags inside the prompt box override the same field for that single run.
+Using `$sketch` in a mode's `fields` automatically enables mask-boundary dilation during inpainting so painted strokes blend cleanly without halos. Inline `<key: value>` tags inside the prompt box override the same field for that single run.
 
 For complete configuration details, see the [ComfyuiGW documentation](https://github.com/jordenyt/ComfyuiGW).
 

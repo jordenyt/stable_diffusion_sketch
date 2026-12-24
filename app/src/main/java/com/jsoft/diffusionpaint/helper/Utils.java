@@ -564,6 +564,9 @@ public class Utils {
         } else if (aspectRatio.equals(Sketch.ASPECT_RATIO_LANDSCAPE)){
             baseHeight = (int)round(longSide * 3 / 4d);
             baseWidth = longSide;
+        } else if (aspectRatio.equals(Sketch.ASPECT_RATIO_TALL)) {
+            baseWidth = (int)round(longSide * 9 / 16d);
+            baseHeight = longSide;
         } else {
             baseHeight = (int)round(longSide * 9 / 16d);
             baseWidth = longSide;

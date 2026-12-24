@@ -122,6 +122,7 @@ public final class PromptSheetHelper {
         if (Sketch.ASPECT_RATIO_PORTRAIT.equals(aspectRatio)) return R.id.chip_aspect_3_4;
         if (Sketch.ASPECT_RATIO_LANDSCAPE.equals(aspectRatio)) return R.id.chip_aspect_4_3;
         if (Sketch.ASPECT_RATIO_WIDE.equals(aspectRatio)) return R.id.chip_aspect_16_9;
+        if (Sketch.ASPECT_RATIO_TALL.equals(aspectRatio)) return R.id.chip_aspect_9_16;
         return R.id.chip_aspect_1_1;
     }
 
@@ -130,6 +131,7 @@ public final class PromptSheetHelper {
         if (id == R.id.chip_aspect_3_4) return Sketch.ASPECT_RATIO_PORTRAIT;
         if (id == R.id.chip_aspect_4_3) return Sketch.ASPECT_RATIO_LANDSCAPE;
         if (id == R.id.chip_aspect_16_9) return Sketch.ASPECT_RATIO_WIDE;
+        if (id == R.id.chip_aspect_9_16) return Sketch.ASPECT_RATIO_TALL;
         return Sketch.ASPECT_RATIO_SQUARE;
     }
 }

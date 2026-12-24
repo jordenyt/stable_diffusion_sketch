@@ -202,27 +202,34 @@ public class SdApiHelper {
         SdParam sdParam = getSdCnParm(mCurrentSketch.getCnMode());
         JSONObject fields = getComfyuiFields(mCurrentSketch.getCnMode());
 
+        boolean usesSketchField = fieldsUsePlaceholder(fields, "$sketch");
+        boolean legacySketchBase = !usesSketchField && SdParam.SD_INPUT_IMAGE_SKETCH.equals(sdParam.baseImage);
+        boolean isSketchInput = usesSketchField || legacySketchBase;
+
         Bitmap backgroundImage = mCurrentSketch.getImgBackground();
-        if (sdParam.baseImage != null && sdParam.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH)) {
-            backgroundImage = Bitmap.createScaledBitmap(mCurrentSketch.getImgPreview(), mCurrentSketch.getImgBackground().getWidth(), mCurrentSketch.getImgBackground().getHeight(), true);
+        Bitmap sketchImage = null;
+        if (isSketchInput && backgroundImage != null && mCurrentSketch.getImgPreview() != null) {
+            sketchImage = Bitmap.createScaledBitmap(mCurrentSketch.getImgPreview(), backgroundImage.getWidth(), backgroundImage.getHeight(), true);
         }
 
         Bitmap maskImage = null;
-        int size = sdParam.sdSize;
-        if (sdParam.type.equals(SdParam.SD_MODE_TYPE_INPAINT)) {
-            if (sdParam.inpaintPartial == 1) {
-                RectF inpaintArea = mCurrentSketch.getRectInpaint(sdParam.sdSize);
-                Bitmap baseImage = Utils.extractBitmap(backgroundImage, inpaintArea);
-                //mCurrentSketch.setImgInpaintMask(Sketch.getInpaintMaskFromPaint(mCurrentSketch, 0, false));
-                backgroundImage = baseImage;
-                double ratio = max(inpaintArea.width(), inpaintArea.height()) / sdParam.sdSize;
-                int boundary = (int) round(sdParam.maskBlur * (sdParam.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH)?1:0) * ratio);
+        int effectiveSdSize = sdParam.sdSize > 0 ? sdParam.sdSize : 1024;
+        int size = effectiveSdSize;
+        if (SdParam.SD_MODE_TYPE_INPAINT.equals(sdParam.type) && backgroundImage != null) {
+            if (sdParam.inpaintPartial == SdParam.INPAINT_PARTIAL) {
+                RectF inpaintArea = mCurrentSketch.getRectInpaint(effectiveSdSize);
+                backgroundImage = Utils.extractBitmap(backgroundImage, inpaintArea);
+                if (sketchImage != null) {
+                    sketchImage = Utils.extractBitmap(sketchImage, inpaintArea);
+                }
+                double ratio = max(inpaintArea.width(), inpaintArea.height()) / effectiveSdSize;
+                int boundary = (int) round(sdParam.maskBlur * (isSketchInput ? 1 : 0) * ratio);
                 mCurrentSketch.setImgInpaintMask(Sketch.getInpaintMaskFromPaint(mCurrentSketch, boundary, false));
                 maskImage = Utils.extractBitmap(mCurrentSketch.getImgInpaintMask(), inpaintArea);
-                size = min(sdParam.sdSize, (int)max(inpaintArea.width(), inpaintArea.height()));
+                size = min(effectiveSdSize, (int)max(inpaintArea.width(), inpaintArea.height()));
             } else {
-                double ratio = (double)max(backgroundImage.getWidth(), backgroundImage.getHeight()) / sdParam.sdSize;
-                int boundary = (int) round(sdParam.maskBlur * (sdParam.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH)?1:0) * ratio);
+                double ratio = (double)max(backgroundImage.getWidth(), backgroundImage.getHeight()) / effectiveSdSize;
+                int boundary = (int) round(sdParam.maskBlur * (isSketchInput ? 1 : 0) * ratio);
                 maskImage = Sketch.getInpaintMaskFromPaint(mCurrentSketch, boundary, false);
                 mCurrentSketch.setImgInpaintMask(maskImage);
             }
@@ -232,14 +239,14 @@ public class SdApiHelper {
         long height = 1024;
         if (backgroundImage != null) {
             if (backgroundImage.getHeight() > backgroundImage.getWidth()) {
-                width = Utils.getShortSize(backgroundImage, sdParam.sdSize);
+                width = Utils.getShortSize(backgroundImage, effectiveSdSize);
             } else {
-                width = sdParam.sdSize;
+                width = effectiveSdSize;
             }
             if (backgroundImage.getHeight() < backgroundImage.getWidth()) {
-                height = Utils.getShortSize(backgroundImage, sdParam.sdSize);
+                height = Utils.getShortSize(backgroundImage, effectiveSdSize);
             } else {
-                height = sdParam.sdSize;
+                height = effectiveSdSize;
             }
         }
 
@@ -256,48 +263,57 @@ public class SdApiHelper {
         for (Iterator<String> it = fields.keys(); it.hasNext(); ) {
             String key = it.next();
             try {
-                String value = fields.getString(key);
+                Object rawValue = fields.get(key);
                 if (overrideParam.has(key)) {
                     jsonObject.put(key, overrideParam.get(key));
-                } else if ("$positive".equals(value)) {
-                    jsonObject.put(key, prompt);
-                } else if ("$negative".equals(value)) {
-                    jsonObject.put(key, negPrompt);
-                } else if ("$size".equals(value)) {
-                    jsonObject.put(key, size);
-                } else if ("$steps".equals(value)) {
-                    jsonObject.put(key, sdParam.steps);
-                } else if ("$denoise".equals(value)) {
-                    jsonObject.put(key, sdParam.denoise);
-                } else if ("$cfg".equals(value)) {
-                    jsonObject.put(key, sdParam.cfgScale);
-                } else if ("$batchSize".equals(value)) {
-                    jsonObject.put(key, batchSize);
-                } else if ("$width".equals(value)) {
-                    jsonObject.put(key, width);
-                } else if ("$height".equals(value)) {
-                    jsonObject.put(key, height);
-                } else if ("$maskBlur".equals(value)) {
-                    jsonObject.put(key, sdParam.maskBlur);
-                } else if ("$background".equals(value)) {
-                    jsonObject.put(key, Utils.jpg2Base64String(backgroundImage));
-                } else if ("$mask".equals(value)) {
-                    if (maskImage == null) {
-                        double ratio = (double) max(backgroundImage.getWidth(), backgroundImage.getHeight()) / sdParam.sdSize;
-                        int boundary = (int) round(sdParam.maskBlur * (sdParam.baseImage.equals(SdParam.SD_INPUT_IMAGE_SKETCH) ? 1 : 0) * ratio);
-                        maskImage = Sketch.getInpaintMaskFromPaint(mCurrentSketch, boundary, false);
-                        mCurrentSketch.setImgInpaintMask(maskImage);
-                        jsonObject.put(key, Utils.jpg2Base64String(maskImage));
+                } else if (rawValue instanceof String && ((String) rawValue).startsWith("$")) {
+                    String value = (String) rawValue;
+                    if ("$positive".equals(value)) {
+                        jsonObject.put(key, prompt);
+                    } else if ("$negative".equals(value)) {
+                        jsonObject.put(key, negPrompt);
+                    } else if ("$size".equals(value)) {
+                        jsonObject.put(key, size);
+                    } else if ("$batchSize".equals(value)) {
+                        jsonObject.put(key, batchSize);
+                    } else if ("$width".equals(value)) {
+                        jsonObject.put(key, width);
+                    } else if ("$height".equals(value)) {
+                        jsonObject.put(key, height);
+                    } else if ("$background".equals(value)) {
+                        jsonObject.put(key, Utils.jpg2Base64String(legacySketchBase && sketchImage != null ? sketchImage : backgroundImage));
+                    } else if ("$sketch".equals(value)) {
+                        jsonObject.put(key, Utils.jpg2Base64String(sketchImage != null ? sketchImage : backgroundImage));
+                    } else if ("$mask".equals(value)) {
+                        if (maskImage == null && backgroundImage != null) {
+                            double ratio = (double) max(backgroundImage.getWidth(), backgroundImage.getHeight()) / effectiveSdSize;
+                            int boundary = (int) round(sdParam.maskBlur * (isSketchInput ? 1 : 0) * ratio);
+                            maskImage = Sketch.getInpaintMaskFromPaint(mCurrentSketch, boundary, false);
+                            mCurrentSketch.setImgInpaintMask(maskImage);
+                        }
+                        if (maskImage != null) {
+                            jsonObject.put(key, Utils.jpg2Base64String(maskImage));
+                        }
+                    } else if ("$reference".equals(value)) {
+                        jsonObject.put(key, Utils.jpg2Base64String(mCurrentSketch.getImgReference()));
+                    } else if ("$paint".equals(value)) {
+                        jsonObject.put(key, Utils.jpg2Base64String(mCurrentSketch.getImgPaint()));
+                    } else {
+                        String paramName = value.substring(1);
+                        if (overrideParam.has(paramName)) {
+                            jsonObject.put(key, overrideParam.get(paramName));
+                        } else if (modeJSON.has(paramName)) {
+                            jsonObject.put(key, modeJSON.get(paramName));
+                        } else if ("cfg".equals(paramName) && modeJSON.has("cfgScale")) {
+                            jsonObject.put(key, modeJSON.get("cfgScale"));
+                        } else if ("maskBlur".equals(paramName)) {
+                            jsonObject.put(key, sdParam.maskBlur);
+                        }
                     }
-                    jsonObject.put(key, Utils.jpg2Base64String(maskImage));
-                } else if ("$reference".equals(value)) {
-                    jsonObject.put(key, Utils.jpg2Base64String(mCurrentSketch.getImgReference()));
-                } else if ("$paint".equals(value)) {
-                    jsonObject.put(key, Utils.jpg2Base64String(mCurrentSketch.getImgPaint()));
                 } else if (modeJSON.has(key)) {
                     jsonObject.put(key, modeJSON.get(key));
                 } else {
-                    jsonObject.put(key, value);
+                    jsonObject.put(key, rawValue);
                 }
             } catch (JSONException ignored) {}
         }
@@ -305,30 +321,73 @@ public class SdApiHelper {
         return jsonObject;
     }
 
+    public static boolean fieldsUsePlaceholder(JSONObject fields, String placeholder) {
+        if (fields == null || placeholder == null) {
+            return false;
+        }
+        for (Iterator<String> it = fields.keys(); it.hasNext(); ) {
+            String key = it.next();
+            if (placeholder.equals(fields.opt(key))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean usesSketchInput(String cnMode) {
+        if (fieldsUsePlaceholder(getComfyuiFields(cnMode), "$sketch")) {
+            return true;
+        }
+        SdParam sdParam = getSdCnParm(cnMode);
+        return SdParam.SD_INPUT_IMAGE_SKETCH.equals(sdParam.baseImage);
+    }
+
+    private static int parsePartialFlag(Object val, int fallback) {
+        if (val instanceof Boolean) {
+            return ((Boolean) val) ? SdParam.INPAINT_PARTIAL : SdParam.INPAINT_FULL;
+        }
+        if (val instanceof Number) {
+            return ((Number) val).intValue() != 0 ? SdParam.INPAINT_PARTIAL : SdParam.INPAINT_FULL;
+        }
+        return fallback;
+    }
+
     private String getComfyuiModeName(String cnMode) {
         return cnMode.substring(Sketch.CN_MODE_COMFYUI.length());
     }
 
-    private String getComfyuiDefault(String cnMode) {
-        for (int i = 0; i < Sketch.comfyuiModes.length(); i ++) {
+    private JSONObject getComfyuiModeConfig(String cnMode) {
+        if (cnMode == null || !cnMode.startsWith(Sketch.CN_MODE_COMFYUI) || Sketch.comfyuiModes == null) {
+            return null;
+        }
+        String modeName = getComfyuiModeName(cnMode);
+        for (int i = 0; i < Sketch.comfyuiModes.length(); i++) {
             try {
                 JSONObject cfMode = Sketch.comfyuiModes.getJSONObject(i);
-                if (cfMode.get("name").equals(getComfyuiModeName(cnMode))) {
-                    return cfMode.getJSONObject("default").toString();
+                if (modeName.equals(cfMode.optString("name"))) {
+                    return cfMode;
                 }
             } catch (JSONException ignored) {}
+        }
+        return null;
+    }
+
+    private String getComfyuiDefault(String cnMode) {
+        JSONObject cfMode = getComfyuiModeConfig(cnMode);
+        if (cfMode != null) {
+            JSONObject def = cfMode.optJSONObject("default");
+            return def != null ? def.toString() : "{}";
         }
         return Sketch.defaultJSON.get(CN_MODE_ORIGIN);
     }
 
     private JSONObject getComfyuiFields(String cnMode) {
-        for (int i = 0; i < Sketch.comfyuiModes.length(); i ++) {
-            try {
-                JSONObject cfMode = Sketch.comfyuiModes.getJSONObject(i);
-                if (cfMode.get("name").equals(getComfyuiModeName(cnMode))) {
-                    return cfMode.getJSONObject("fields");
-                }
-            } catch (JSONException ignored) {}
+        JSONObject cfMode = getComfyuiModeConfig(cnMode);
+        if (cfMode != null) {
+            JSONObject fields = cfMode.optJSONObject("fields");
+            if (fields != null) {
+                return fields;
+            }
         }
         return new JSONObject();
     }
@@ -342,6 +401,46 @@ public class SdApiHelper {
         Gson gson = new Gson();
         String jsonMode = getSdParmJSON(cnMode);
         SdParam param = gson.fromJson(jsonMode, SdParam.class);
+        if (param == null) {
+            param = new SdParam();
+        }
+        if (cnMode != null && cnMode.startsWith(Sketch.CN_MODE_COMFYUI)) {
+            JSONObject cfMode = getComfyuiModeConfig(cnMode);
+            JSONObject modeJSON;
+            try {
+                modeJSON = new JSONObject(jsonMode);
+            } catch (JSONException e) {
+                modeJSON = new JSONObject();
+            }
+            if (!modeJSON.has("type") && cfMode != null) {
+                String topType = cfMode.optString("type", "");
+                if (!topType.isEmpty()) {
+                    param.type = topType;
+                }
+            }
+            if (modeJSON.has("inpaintPartial")) {
+                param.inpaintPartial = parsePartialFlag(modeJSON.opt("inpaintPartial"), param.inpaintPartial);
+            } else if (cfMode != null && cfMode.has("inpaintPartial")) {
+                param.inpaintPartial = parsePartialFlag(cfMode.opt("inpaintPartial"), param.inpaintPartial);
+            } else {
+                param.inpaintPartial = SdParam.SD_MODE_TYPE_INPAINT.equals(param.type) ? SdParam.INPAINT_PARTIAL : SdParam.INPAINT_FULL;
+            }
+        }
+        if (param.type == null || param.type.isEmpty()) {
+            param.type = SdParam.SD_MODE_TYPE_IMG2IMG;
+        }
+        if (param.sdSize <= 0) {
+            param.sdSize = 1024;
+        }
+        if (param.maskBlur < 0) {
+            param.maskBlur = 0;
+        }
+        if (param.prompt == null) {
+            param.prompt = "";
+        }
+        if (param.negPrompt == null) {
+            param.negPrompt = "";
+        }
         return param;
     }
 

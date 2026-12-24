@@ -90,5 +90,6 @@
         <item>3:4 (portrait)</item>
         <item>4:3 (landscape)</item>
         <item>16:9 (wide landscape)</item>
+        <item>9:16 (tall portrait)</item>
     </string-array>
 </resources>

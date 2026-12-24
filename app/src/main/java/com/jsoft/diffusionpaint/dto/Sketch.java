@@ -46,6 +46,7 @@ public class Sketch implements Serializable {
     public static final String ASPECT_RATIO_PORTRAIT = "portrait";
     public static final String ASPECT_RATIO_SQUARE = "square";
     public static final String ASPECT_RATIO_WIDE = "wide";
+    public static final String ASPECT_RATIO_TALL = "tall";
     public static final Map<String, String> defaultJSON;
     static {
         Map<String, String> json = new LinkedHashMap<>();
@@ -62,7 +63,7 @@ public class Sketch implements Serializable {
             for (int i = 0; i < comfyuiModes.length(); i++) {
                 try {
                     JSONObject cfMode = comfyuiModes.getJSONObject(i);
-                    if (cfMode.getBoolean("show")) {
+                    if (cfMode.optBoolean("show", true)) {
                         cnMode.put(cfMode.getString("title"), CN_MODE_COMFYUI + cfMode.getString("name"));
                     }
                 } catch (JSONException ignored) {
@@ -79,7 +80,14 @@ public class Sketch implements Serializable {
             for (int i = 0; i < comfyuiModes.length(); i++) {
                 try {
                     JSONObject cfMode = comfyuiModes.getJSONObject(i);
-                    if (cfMode.getBoolean("showT2I")) {
+                    String type = cfMode.optString("type", "");
+                    if (type.isEmpty()) {
+                        JSONObject def = cfMode.optJSONObject("default");
+                        if (def != null) {
+                            type = def.optString("type", "");
+                        }
+                    }
+                    if (cfMode.optBoolean("showT2I", SdParam.SD_MODE_TYPE_TXT2IMG.equals(type))) {
                         mode.put(cfMode.getString("title"), CN_MODE_COMFYUI + cfMode.getString("name"));
                     }
                 } catch (JSONException ignored) {
