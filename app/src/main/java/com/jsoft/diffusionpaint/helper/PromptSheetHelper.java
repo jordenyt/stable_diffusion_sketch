@@ -48,11 +48,6 @@ public final class PromptSheetHelper {
             for (int i = 0; i < jsonArray.length(); i++) {
                 acList.add(jsonArray.getString(i));
             }
-            if (Sketch.loraList != null) {
-                for (int i = 0; i < Sketch.loraList.length(); i++) {
-                    acList.add("<lora:" + Sketch.loraList.getString(i).replace("/", "\\") + ">");
-                }
-            }
         } catch (JSONException ignored) {}
 
         ArrayAdapter<String> adapter = new ArrayAdapter<>(context, android.R.layout.simple_list_item_1, acList);

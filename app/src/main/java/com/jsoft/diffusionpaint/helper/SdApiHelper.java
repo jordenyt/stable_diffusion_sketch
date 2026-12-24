@@ -22,8 +22,6 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -163,44 +161,24 @@ public class SdApiHelper {
         return "Response Code: " + code + " - " + detail;
     }
 
-    private String getCleanString(String input) {
-        Pattern pattern = Pattern.compile("<\\s*(\\w+)\\s*:\\s*(.*?)\\s*>");
-        Matcher matcher = pattern.matcher(input);
-
-        StringBuilder cleanString = new StringBuilder(input);
-
-        while (matcher.find()) {
-            cleanString.replace(matcher.start(), matcher.end(), "");
-            matcher.reset(cleanString);
+    public static JSONObject parseOverrides(String overridesJson) {
+        if (overridesJson == null || overridesJson.trim().isEmpty()) {
+            return new JSONObject();
         }
-
-        return cleanString.toString().replaceAll("\\s+", " ").trim();
-    }
-
-    private JSONObject getEmbeddedJSONObject(String input) {
-        Pattern pattern = Pattern.compile("<\\s*(\\w+)\\s*:\\s*(.*?)\\s*>");
-        Matcher matcher = pattern.matcher(input);
-
-        JSONObject jsonObject = new JSONObject();
-
-        while (matcher.find()) {
-            String key = matcher.group(1);
-            String value = matcher.group(2); // Capture the entire value, including spaces and colons
-
-            try {
-                jsonObject.put(key, value);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+        try {
+            return new JSONObject(overridesJson);
+        } catch (JSONException e) {
+            return new JSONObject();
         }
-
-        return jsonObject;
     }
 
     public JSONObject getComfyuiJSON(Sketch mCurrentSketch, int batchSize){
         JSONObject jsonObject = new JSONObject();
-        SdParam sdParam = getSdCnParm(mCurrentSketch.getCnMode());
-        JSONObject fields = getComfyuiFields(mCurrentSketch.getCnMode());
+        String cnMode = mCurrentSketch.getCnMode();
+        String paramOverrides = mCurrentSketch.getParamOverrides();
+        JSONObject runtimeOverrides = parseOverrides(paramOverrides);
+        SdParam sdParam = getSdCnParm(cnMode, paramOverrides);
+        JSONObject fields = getComfyuiFields(cnMode);
 
         boolean usesSketchField = fieldsUsePlaceholder(fields, "$sketch");
         boolean legacySketchBase = !usesSketchField && SdParam.SD_INPUT_IMAGE_SKETCH.equals(sdParam.baseImage);
@@ -250,23 +228,15 @@ public class SdApiHelper {
             }
         }
 
-        String prompt = getPrompt(sdParam, getCleanString(mCurrentSketch.getPrompt()));
-        String negPrompt = getNegPrompt(sdParam, getCleanString(mCurrentSketch.getNegPrompt()));
-        JSONObject overrideParam = getEmbeddedJSONObject(mCurrentSketch.getPrompt());
+        String prompt = getPrompt(sdParam, mCurrentSketch.getPrompt() == null ? "" : mCurrentSketch.getPrompt().trim());
+        String negPrompt = getNegPrompt(sdParam, mCurrentSketch.getNegPrompt() == null ? "" : mCurrentSketch.getNegPrompt().trim());
+        JSONObject modeJSON = parseOverrides(getSdParmJSON(cnMode));
 
-        JSONObject modeJSON;
-        try {
-            modeJSON = new JSONObject(getSdParmJSON(mCurrentSketch.getCnMode()));
-        } catch (JSONException e) {
-            modeJSON = new JSONObject();
-        }
         for (Iterator<String> it = fields.keys(); it.hasNext(); ) {
             String key = it.next();
             try {
                 Object rawValue = fields.get(key);
-                if (overrideParam.has(key)) {
-                    jsonObject.put(key, overrideParam.get(key));
-                } else if (rawValue instanceof String && ((String) rawValue).startsWith("$")) {
+                if (rawValue instanceof String && ((String) rawValue).startsWith("$")) {
                     String value = (String) rawValue;
                     if ("$positive".equals(value)) {
                         jsonObject.put(key, prompt);
@@ -300,8 +270,10 @@ public class SdApiHelper {
                         jsonObject.put(key, Utils.jpg2Base64String(mCurrentSketch.getImgPaint()));
                     } else {
                         String paramName = value.substring(1);
-                        if (overrideParam.has(paramName)) {
-                            jsonObject.put(key, overrideParam.get(paramName));
+                        if (runtimeOverrides.has(key)) {
+                            jsonObject.put(key, runtimeOverrides.get(key));
+                        } else if (runtimeOverrides.has(paramName)) {
+                            jsonObject.put(key, runtimeOverrides.get(paramName));
                         } else if (modeJSON.has(paramName)) {
                             jsonObject.put(key, modeJSON.get(paramName));
                         } else if ("cfg".equals(paramName) && modeJSON.has("cfgScale")) {
@@ -310,6 +282,8 @@ public class SdApiHelper {
                             jsonObject.put(key, sdParam.maskBlur);
                         }
                     }
+                } else if (runtimeOverrides.has(key)) {
+                    jsonObject.put(key, runtimeOverrides.get(key));
                 } else if (modeJSON.has(key)) {
                     jsonObject.put(key, modeJSON.get(key));
                 } else {
@@ -397,29 +371,48 @@ public class SdApiHelper {
                 Sketch.defaultJSON.get(cnMode) != null ? Sketch.defaultJSON.get(cnMode) : Sketch.defaultJSON.get(CN_MODE_ORIGIN);
     }
 
+    public JSONObject getModeConfig(String cnMode) {
+        return getComfyuiModeConfig(cnMode);
+    }
+
+    public JSONObject getModeDefaultJSON(String cnMode) {
+        return parseOverrides(getSdParmJSON(cnMode));
+    }
+
+    public JSONObject getEffectiveModeJSON(String cnMode, String paramOverridesJson) {
+        JSONObject merged = parseOverrides(getSdParmJSON(cnMode));
+        JSONObject overrides = parseOverrides(paramOverridesJson);
+        for (Iterator<String> it = overrides.keys(); it.hasNext(); ) {
+            String key = it.next();
+            try {
+                merged.put(key, overrides.get(key));
+            } catch (JSONException ignored) {}
+        }
+        return merged;
+    }
+
     public SdParam getSdCnParm(String cnMode) {
+        return getSdCnParm(cnMode, null);
+    }
+
+    public SdParam getSdCnParm(String cnMode, String paramOverridesJson) {
         Gson gson = new Gson();
-        String jsonMode = getSdParmJSON(cnMode);
+        JSONObject effectiveJSON = getEffectiveModeJSON(cnMode, paramOverridesJson);
+        String jsonMode = effectiveJSON.toString();
         SdParam param = gson.fromJson(jsonMode, SdParam.class);
         if (param == null) {
             param = new SdParam();
         }
         if (cnMode != null && cnMode.startsWith(Sketch.CN_MODE_COMFYUI)) {
             JSONObject cfMode = getComfyuiModeConfig(cnMode);
-            JSONObject modeJSON;
-            try {
-                modeJSON = new JSONObject(jsonMode);
-            } catch (JSONException e) {
-                modeJSON = new JSONObject();
-            }
-            if (!modeJSON.has("type") && cfMode != null) {
+            if (!effectiveJSON.has("type") && cfMode != null) {
                 String topType = cfMode.optString("type", "");
                 if (!topType.isEmpty()) {
                     param.type = topType;
                 }
             }
-            if (modeJSON.has("inpaintPartial")) {
-                param.inpaintPartial = parsePartialFlag(modeJSON.opt("inpaintPartial"), param.inpaintPartial);
+            if (effectiveJSON.has("inpaintPartial")) {
+                param.inpaintPartial = parsePartialFlag(effectiveJSON.opt("inpaintPartial"), param.inpaintPartial);
             } else if (cfMode != null && cfMode.has("inpaintPartial")) {
                 param.inpaintPartial = parsePartialFlag(cfMode.opt("inpaintPartial"), param.inpaintPartial);
             } else {

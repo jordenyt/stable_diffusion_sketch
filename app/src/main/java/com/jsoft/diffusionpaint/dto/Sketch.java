@@ -34,6 +34,7 @@ public class Sketch implements Serializable {
     private Bitmap imgInpaintMask;
     private Bitmap imgReference;
     private String cnMode;
+    private String paramOverrides;
     private RectF rectInpaint;
 
     private String exif;
@@ -106,6 +107,10 @@ public class Sketch implements Serializable {
         this.imgPreview = null;
         this.cnMode = "";
     }
+
+    public String getParamOverrides() { return paramOverrides; }
+
+    public void setParamOverrides(String paramOverrides) { this.paramOverrides = paramOverrides; }
 
     public Bitmap getImgPreview() {
         return imgPreview;

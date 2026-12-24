@@ -17,7 +17,6 @@ import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
-import android.widget.ListView;
 import android.widget.MultiAutoCompleteTextView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -32,6 +31,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -40,6 +40,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 import com.jsoft.diffusionpaint.dto.SdParam;
 import com.jsoft.diffusionpaint.dto.Sketch;
+import com.jsoft.diffusionpaint.helper.AutoCompleteSheetHelper;
 import com.jsoft.diffusionpaint.helper.PromptSheetHelper;
 import com.jsoft.diffusionpaint.helper.SdApiHelper;
 import com.jsoft.diffusionpaint.helper.SdApiResponseListener;
@@ -82,6 +83,7 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
     private View modesEmptyContainer;
     private TextView modesEmptyText;
     private MaterialButton btnRefreshModes;
+    private BottomSheetDialog autoCompleteDialog;
 
     private final ActivityResultLauncher<Intent> pickJSONLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -232,11 +234,8 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         valPromptPostfix.setText(postfix.isEmpty() ? "None" : postfix);
         valNegativePrompt.setText(neg.isEmpty() ? "None" : neg);
 
-        int phraseCount = 0;
-        try {
-            phraseCount = new JSONArray(sharedPreferences.getString("autoCompletePhrases", "[]")).length();
-        } catch (JSONException ignored) {}
-        valAutocomplete.setText(phraseCount == 1 ? "1 phrase" : phraseCount + " phrases");
+        valAutocomplete.setText(AutoCompleteSheetHelper.formatSummary(
+                AutoCompleteSheetHelper.loadPhrases(sharedPreferences)));
 
         populateModesSection();
     }
@@ -422,48 +421,19 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
     }
 
     private void showAutoCompleteDialog() {
-        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_autocomplete, null);
-        ListView stringListView = dialogView.findViewById(R.id.autocomplete_phrase_list);
-        MultiAutoCompleteTextView newStringInput = dialogView.findViewById(R.id.new_string_input);
-        Button addButton = dialogView.findViewById(R.id.add_button);
+        if (autoCompleteDialog != null && autoCompleteDialog.isShowing()) {
+            autoCompleteDialog.dismiss();
+        }
+        autoCompleteDialog = AutoCompleteSheetHelper.show(this, sharedPreferences, this::refreshValues);
+    }
 
-        List<String> stringList = new ArrayList<>();
-        try {
-            JSONArray jsonArray = new JSONArray(sharedPreferences.getString("autoCompletePhrases", "[]"));
-            for (int i = 0; i < jsonArray.length(); i++) {
-                stringList.add(jsonArray.getString(i));
-            }
-        } catch (JSONException ignored) {}
-
-        ArrayAdapter<String> stringAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, stringList);
-        stringListView.setAdapter(stringAdapter);
-
-        stringListView.setOnItemLongClickListener((parent, view, position, id) -> {
-            stringList.remove(position);
-            stringAdapter.notifyDataSetChanged();
-            return true;
-        });
-
-        addButton.setOnClickListener(view -> {
-            String newString = newStringInput.getText().toString().trim();
-            if (!TextUtils.isEmpty(newString)) {
-                stringList.add(newString);
-                stringAdapter.notifyDataSetChanged();
-                newStringInput.setText("");
-            }
-        });
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Auto-complete Phrases")
-                .setView(dialogView)
-                .setPositiveButton("Save List", (dialog, which) -> {
-                    sharedPreferences.edit()
-                            .putString("autoCompletePhrases", new Gson().toJson(stringList))
-                            .apply();
-                    refreshValues();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+    @Override
+    protected void onDestroy() {
+        if (autoCompleteDialog != null && autoCompleteDialog.isShowing()) {
+            autoCompleteDialog.dismiss();
+        }
+        autoCompleteDialog = null;
+        super.onDestroy();
     }
 
     private void pickJSONFile() {

@@ -145,6 +145,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
                 if (dbSketch != null) {
                     mCurrentSketch = dbSketch;
                     mCurrentSketch.setCnMode(cnMode);
+                    mCurrentSketch.setParamOverrides(i.getStringExtra("paramOverrides"));
                     mBitmap = mCurrentSketch.getImgPreview();
                 }
             } else if (sketchId == -3) {
@@ -152,6 +153,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
                 mCurrentSketch.setPrompt(i.getStringExtra("prompt"));
                 mCurrentSketch.setNegPrompt(i.getStringExtra("negPrompt"));
                 mCurrentSketch.setCnMode(i.getStringExtra("cnMode"));
+                mCurrentSketch.setParamOverrides(i.getStringExtra("paramOverrides"));
                 mCurrentSketch.setId(-3);
                 String aspectRatio = sharedPreferences.getString("sdImageAspect", Sketch.ASPECT_RATIO_SQUARE);
                 if (i.hasExtra("aspectRatio")) aspectRatio = i.getStringExtra("aspectRatio");
@@ -195,7 +197,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
                 addResult("original", null);
                 remainGen = 0;
             } else {
-                SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode());
+                SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode(), mCurrentSketch.getParamOverrides());
                 if (param.type.equals(SdParam.SD_MODE_TYPE_INPAINT) && param.inpaintPartial == 1) {
                     mBitmap = partialInpaintPreview(mCurrentSketch);
                 }
@@ -244,7 +246,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     }
 
     private Bitmap partialInpaintPreview(Sketch mCurrentSketch) {
-        SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode());
+        SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode(), mCurrentSketch.getParamOverrides());
         DisplayMetrics displayMetrics = new DisplayMetrics();
         this.getWindowManager()
                 .getDefaultDisplay()
@@ -708,7 +710,7 @@ public class ViewSdImageActivity extends AppCompatActivity implements SdApiRespo
     }
 
     public static void updateMBitmap() {
-        SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode());
+        SdParam param = sdApiHelper.getSdCnParm(mCurrentSketch.getCnMode(), mCurrentSketch.getParamOverrides());
         boolean isSketch = sdApiHelper.usesSketchInput(mCurrentSketch.getCnMode());
         int effectiveSdSize = param.sdSize > 0 ? param.sdSize : 1024;
         int maskBlur = max(0, param.maskBlur);

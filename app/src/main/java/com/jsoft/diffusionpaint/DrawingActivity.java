@@ -49,6 +49,7 @@ import com.jsoft.diffusionpaint.dto.SdParam;
 import com.jsoft.diffusionpaint.dto.Sketch;
 import com.jsoft.diffusionpaint.helper.PaintDb;
 import com.jsoft.diffusionpaint.helper.PromptGenService;
+import com.jsoft.diffusionpaint.helper.ParamOverrideHelper;
 import com.jsoft.diffusionpaint.helper.PromptGenStore;
 import com.jsoft.diffusionpaint.helper.PromptSheetHelper;
 import com.jsoft.diffusionpaint.helper.PromptToolCatalog;
@@ -219,6 +220,7 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
             intent.putExtra("negPrompt", negPromptText);
             intent.putExtra("style", style);
             intent.putExtra("aspectRatio", aspectRatioText);
+            intent.putExtra("paramOverrides", i.getStringExtra("paramOverrides"));
             intent.putExtra("numGen", numGen);
             sdViewerActivityResultLauncher.launch(intent);
         }
@@ -557,6 +559,8 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         AutoCompleteTextView modeView = sheetView.findViewById(R.id.sd_mode_selection);
         MaterialButton btnGenerate = sheetView.findViewById(R.id.btn_generate);
         ChipGroup modeTypeGroup = sheetView.findViewById(R.id.chip_group_mode_type);
+        ParamOverrideHelper.Controller paramController =
+                ParamOverrideHelper.attach(this, sdApiHelper, sheetView, mCurrentSketch.getParamOverrides());
 
         Runnable applyFilter = () -> {
             int checkedId = modeTypeGroup.getCheckedChipId();
@@ -580,8 +584,14 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
                 }
             }
             PromptSheetHelper.bindModeDropdown(this, modeLayout, modeView, btnGenerate, filtered, matchLabel);
+            String activeMode = modeView.getText() == null ? "" : modeView.getText().toString();
+            paramController.setMode(modeMap.get(activeMode));
         };
         modeTypeGroup.setOnCheckedStateChangeListener((group, checkedIds) -> applyFilter.run());
+        modeView.setOnItemClickListener((parent, view, position, id) -> {
+            String activeMode = modeView.getText() == null ? "" : modeView.getText().toString();
+            paramController.setMode(modeMap.get(activeMode));
+        });
         applyFilter.run();
 
         Slider batchSlider = sheetView.findViewById(R.id.sd_num_generation);
@@ -599,13 +609,14 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
             mCurrentSketch.setPrompt(promptTV.getText().toString());
             mCurrentSketch.setCnMode(cnMode);
             mCurrentSketch.setNegPrompt(negPromptTV.getText().toString());
+            mCurrentSketch.setParamOverrides(paramController.toOverridesJson());
             saveSketch();
             int numGen = Math.round(batchSlider.getValue());
             dialog.dismiss();
             if (mCurrentSketch.getCnMode().startsWith("inpaint") && mDrawingView.isEmpty() && Utils.isEmptyBitmap(mCurrentSketch.getImgPaint())) {
-                gotoViewSdImageActivity(mCurrentSketch.getId(), CN_MODE_ORIGIN, numGen);
+                gotoViewSdImageActivity(mCurrentSketch.getId(), CN_MODE_ORIGIN, numGen, null);
             } else {
-                gotoViewSdImageActivity(mCurrentSketch.getId(), mCurrentSketch.getCnMode(), numGen);
+                gotoViewSdImageActivity(mCurrentSketch.getId(), mCurrentSketch.getCnMode(), numGen, mCurrentSketch.getParamOverrides());
             }
         });
 
@@ -838,7 +849,7 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
                 }
             });
 
-    public void gotoViewSdImageActivity(int sketchID, String cnMode, int numGen) {
+    public void gotoViewSdImageActivity(int sketchID, String cnMode, int numGen, String paramOverrides) {
         ViewSdImageActivity.mBitmap = null;
         ViewSdImageActivity.inpaintBitmap = null;
         ViewSdImageActivity.isCallingAPI = false;
@@ -846,6 +857,9 @@ public class DrawingActivity extends AppCompatActivity implements ColorPickerDia
         intent.putExtra("sketchId", sketchID);
         intent.putExtra("cnMode", cnMode);
         intent.putExtra("numGen", numGen);
+        if (paramOverrides != null) {
+            intent.putExtra("paramOverrides", paramOverrides);
+        }
         sdViewerActivityResultLauncher.launch(intent);
     }
 

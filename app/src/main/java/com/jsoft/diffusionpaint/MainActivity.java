@@ -53,6 +53,7 @@ import com.jsoft.diffusionpaint.dto.PromptTool;
 import com.jsoft.diffusionpaint.dto.Sketch;
 import com.jsoft.diffusionpaint.helper.PaintDb;
 import com.jsoft.diffusionpaint.helper.PromptGenService;
+import com.jsoft.diffusionpaint.helper.ParamOverrideHelper;
 import com.jsoft.diffusionpaint.helper.PromptGenStore;
 import com.jsoft.diffusionpaint.helper.PromptSheetHelper;
 import com.jsoft.diffusionpaint.helper.PromptToolCatalog;
@@ -103,6 +104,7 @@ public class MainActivity extends AppCompatActivity implements SdApiResponseList
     private Button btnCaption;
     private Button btnStop;
     private String shownPromptGenError = "";
+    private String lastParamOverrides;
 
     private final PromptGenStore.Listener promptGenListener =
             store -> runOnUiThread(this::onPromptGenChanged);
@@ -476,6 +478,15 @@ public class MainActivity extends AppCompatActivity implements SdApiResponseList
         MaterialButton btnGenerate = sheetView.findViewById(R.id.btn_generate);
         PromptSheetHelper.bindModeDropdown(this, modeLayout, modeView, btnGenerate, filteredModes, lastModeLabel);
 
+        ParamOverrideHelper.Controller paramController =
+                ParamOverrideHelper.attach(this, sdApiHelper, sheetView, lastParamOverrides);
+        String initialModeText = modeView.getText() == null ? "" : modeView.getText().toString();
+        paramController.setMode(txt2imgModeMap.get(initialModeText));
+        modeView.setOnItemClickListener((parent, view, position, id) -> {
+            String sel = modeView.getText() == null ? "" : modeView.getText().toString();
+            paramController.setMode(txt2imgModeMap.get(sel));
+        });
+
         ChipGroup aspectGroup = sheetView.findViewById(R.id.chip_group_aspect);
         String initialAspect = lastAspectRatio != null
                 ? lastAspectRatio
@@ -503,6 +514,7 @@ public class MainActivity extends AppCompatActivity implements SdApiResponseList
 
             lastModeLabel = selectedMode;
             lastAspectRatio = PromptSheetHelper.aspectFromChipGroup(aspectGroup);
+            lastParamOverrides = paramController.toOverridesJson();
 
             Intent intent = new Intent(MainActivity.this, DrawingActivity.class);
             intent.putExtra("sketchId", -3);
@@ -510,6 +522,7 @@ public class MainActivity extends AppCompatActivity implements SdApiResponseList
             intent.putExtra("prompt", promptText);
             intent.putExtra("negPrompt", negPromptText);
             intent.putExtra("aspectRatio", lastAspectRatio);
+            intent.putExtra("paramOverrides", lastParamOverrides);
             intent.putExtra("numGen", Math.round(batchSlider.getValue()));
             dialog.dismiss();
             gotoDrawingActivity(intent);

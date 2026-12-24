@@ -79,6 +79,39 @@
     <string name="neg_prompt_hint">What you don\'t want to see…</string>
     <string name="no_workflows_hint">No workflows loaded — check ComfyUI Gateway</string>
 
+    <string name="autocomplete_title">Auto-complete Phrases</string>
+    <string name="autocomplete_add_hint">Add a phrase (e.g. cinematic lighting)</string>
+    <string name="autocomplete_edit_hint">Edit phrase</string>
+    <string name="autocomplete_editing_helper">Editing — tap ✓ to update</string>
+    <string name="autocomplete_duplicate_error">Phrase already exists</string>
+    <string name="autocomplete_search_hint">Filter phrases…</string>
+    <string name="autocomplete_empty_title">No saved phrases yet</string>
+    <string name="autocomplete_empty_subtitle">Add reusable tags or style snippets. They appear as suggestions when typing prompts.</string>
+    <string name="autocomplete_no_matches">No matching phrases</string>
+    <string name="autocomplete_bulk_mode">Bulk edit</string>
+    <string name="autocomplete_list_mode">List view</string>
+    <string name="autocomplete_bulk_hint">One phrase per line</string>
+    <string name="autocomplete_bulk_helper">One phrase per line. Blank lines and duplicates are removed.</string>
+    <string name="autocomplete_undo">Undo</string>
+    <string name="autocomplete_add_desc">Add phrase</string>
+    <string name="autocomplete_update_desc">Update phrase</string>
+    <string name="autocomplete_cancel_edit_desc">Cancel edit</string>
+    <string name="autocomplete_edit_desc">Edit phrase</string>
+    <string name="autocomplete_remove_desc">Remove phrase</string>
+
+    <string name="parameters_label">Parameters</string>
+    <string name="parameters_default_summary">Default</string>
+    <string name="parameters_reset">Reset</string>
+    <string name="parameters_add_override">Add override</string>
+    <string name="parameters_dialog_add_title">Add Parameter Override</string>
+    <string name="parameters_dialog_edit_title">Edit %1$s</string>
+    <string name="parameters_select_param_hint">Parameter</string>
+    <string name="parameters_value_hint">Value</string>
+    <string name="parameters_lora_hint">LoRA model</string>
+    <string name="parameters_lora_strength">LoRA strength</string>
+    <string name="parameters_apply">Apply</string>
+    <string name="parameters_invalid_number">Enter a valid number</string>
+
     <string-array name="sd_size_options">
         <item>512px</item>
         <item>768px</item>
