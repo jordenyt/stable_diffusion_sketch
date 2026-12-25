@@ -37,7 +37,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -584,5 +586,44 @@ public class Utils {
         Pattern p = Pattern.compile("^https?://[a-zA-Z0-9\\-]+(\\.[a-zA-Z0-9\\-]+)*(:[0-9]{1,5})?$");
         Matcher matcher = p.matcher(url);
         return matcher.matches();
+    }
+
+    public static boolean isLocalNetworkUrl(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(url.trim());
+            String host = uri.getHost();
+            if (host == null || host.isEmpty()) {
+                return false;
+            }
+            if (host.startsWith("[") && host.endsWith("]")) {
+                host = host.substring(1, host.length() - 1);
+            }
+            String lower = host.toLowerCase(Locale.ROOT);
+            if ("localhost".equals(lower)
+                    || lower.endsWith(".local")
+                    || lower.endsWith(".lan")
+                    || lower.endsWith(".home.arpa")) {
+                return true;
+            }
+            if (lower.contains(":")) {
+                return "::1".equals(lower)
+                        || lower.startsWith("fc")
+                        || lower.startsWith("fd")
+                        || lower.startsWith("fe80:");
+            }
+            String[] parts = lower.split("\\.");
+            if (parts.length == 4) {
+                int a = Integer.parseInt(parts[0]);
+                int b = Integer.parseInt(parts[1]);
+                if (a == 127 || a == 10) return true;
+                if (a == 192 && b == 168) return true;
+                if (a == 169 && b == 254) return true;
+                if (a == 172 && b >= 16 && b <= 31) return true;
+            }
+        } catch (IllegalArgumentException ignored) {}
+        return false;
     }
 }

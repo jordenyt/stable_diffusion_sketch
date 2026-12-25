@@ -119,6 +119,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Set you
 | Permission | Used for |
 |------------|----------|
 | `INTERNET` / `ACCESS_NETWORK_STATE` | Talking to the gateway |
+| `ACCESS_LOCAL_NETWORK` | Connecting to a LAN gateway (e.g. `192.168.x.x`) on Android 17+ |
 | `CAMERA` | Capturing input images from the camera |
 | `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` | Opening images and saving results |
 | `POST_NOTIFICATIONS` | Generation progress notifications |

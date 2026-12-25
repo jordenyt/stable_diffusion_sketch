@@ -1,9 +1,11 @@
 package com.jsoft.diffusionpaint;
 
+import android.Manifest;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
@@ -25,6 +27,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -62,6 +65,7 @@ import java.util.List;
 public class SettingsActivity extends AppCompatActivity implements SdApiResponseListener {
 
     private static final String SETTING_FILE_NAME = "SDSketch.json";
+    private static final int REQ_LOCAL_NETWORK = 101;
 
     private SharedPreferences sharedPreferences;
     private SdApiHelper sdApiHelper;
@@ -193,10 +197,38 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         ViewCompat.requestApplyInsets(root);
     }
 
+    private boolean ensureLocalNetworkPermission(String url) {
+        if (Build.VERSION.SDK_INT >= 37
+                && Utils.isLocalNetworkUrl(url)
+                && checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(
+                    this, new String[]{Manifest.permission.ACCESS_LOCAL_NETWORK}, REQ_LOCAL_NETWORK);
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @androidx.annotation.NonNull String[] permissions, @androidx.annotation.NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_LOCAL_NETWORK) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                refreshGatewayMetadata();
+            } else {
+                Toast.makeText(this,
+                        "Local network permission is required to connect to a LAN gateway (192.168.x.x).",
+                        Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void sendServiceCommand(String path) {
         String url = sharedPreferences.getString("dflApiAddress", "");
         if (!Utils.isValidServerURL(url)) {
             Toast.makeText(this, R.string.app_not_configured_message, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!ensureLocalNetworkPermission(url)) {
             return;
         }
         sdApiHelper.sendRequest("restart_Server", url, path, null, "GET");
@@ -207,6 +239,9 @@ public class SettingsActivity extends AppCompatActivity implements SdApiResponse
         if (!Utils.isValidServerURL(url)) {
             updateStatusDot();
             populateModesSection();
+            return;
+        }
+        if (!ensureLocalNetworkPermission(url)) {
             return;
         }
         lastFetchFailed = false;
